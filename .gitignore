@@ -5,5 +5,6 @@ app/build/
 *.iml
 local.properties
 debug.keystore
-world-solitaire.apk
+/world-solitaire.apk
+*.idsig
 .DS_Store
