@@ -1,0 +1,9 @@
+build/
+app/build/
+.gradle/
+.idea/
+*.iml
+local.properties
+debug.keystore
+world-solitaire.apk
+.DS_Store

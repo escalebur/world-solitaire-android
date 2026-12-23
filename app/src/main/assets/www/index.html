@@ -1,0 +1,2502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>World Solitaire</title>
+  <style>
+    :root {
+      --bg: #0f1714;
+      --surface: #17211d;
+      --surface-2: #1f2d27;
+      --border: rgba(255,255,255,0.12);
+      --fg: #f5f2eb;
+      --muted: rgba(245,242,235,0.68);
+      --primary: #e8be54;
+      --primary-fg: #1b1406;
+      --card-w: 52px;
+      --card-h: 74px;
+      --card-r: 6px;
+      --col-gap: 5px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "Roboto", "Segoe UI", sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    /* Top App Bar */
+    .top-bar {
+      flex-shrink: 0;
+      background: rgba(12, 20, 17, 0.92);
+      border-bottom: 1px solid var(--border);
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      z-index: 30;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .theme-mini-card {
+      width: 26px;
+      height: 36px;
+      border-radius: 4px;
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.22);
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    .mode-select {
+      background: rgba(255,255,255,0.08);
+      color: var(--fg);
+      border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      outline: none;
+      max-width: 175px;
+    }
+    .mode-select option {
+      background: #17211d;
+      color: #f5f2eb;
+    }
+
+    .stats-pill {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-variant-numeric: tabular-nums;
+      font-size: 12px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 10px;
+      padding: 6px 10px;
+      flex-shrink: 0;
+    }
+    .stat-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      line-height: 1.1;
+    }
+    .stat-label {
+      font-size: 9px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+    .stat-val {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--fg);
+      margin-top: 1px;
+    }
+
+    /* Tabletop Surface */
+    .table-surface {
+      position: relative;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      overflow: hidden;
+      transition: background 0.35s ease;
+    }
+    .table-surface::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.16;
+      background-image: radial-gradient(rgba(255,255,255,0.22) 0.75px, transparent 0.75px);
+      background-size: 14px 14px;
+    }
+    .table-surface::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      box-shadow: inset 0 0 80px rgba(0,0,0,0.44);
+    }
+
+    .table-emerald    { background: radial-gradient(ellipse at 50% 25%, #1d6b47 0%, #134a31 58%, #0c3120 100%); }
+    .table-zellige    { background: radial-gradient(ellipse at 50% 25%, #165e6b 0%, #0e414c 58%, #082830 100%); }
+    .table-mahogany   { background: radial-gradient(ellipse at 50% 25%, #5c2e1f 0%, #3d1d13 58%, #26100a 100%); }
+    .table-indigo     { background: radial-gradient(ellipse at 50% 25%, #1e3557 0%, #14243d 58%, #0c1626 100%); }
+    .table-terracotta { background: radial-gradient(ellipse at 50% 25%, #8a432b 0%, #632d1c 58%, #401c11 100%); }
+    .table-slate      { background: radial-gradient(ellipse at 50% 25%, #303741 0%, #20252d 58%, #14181e 100%); }
+
+    .board-wrap {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      max-width: 1120px;
+      height: 100%;
+      padding: 10px 8px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      flex-shrink: 0;
+    }
+
+    .pile-group {
+      display: flex;
+      align-items: center;
+      gap: var(--col-gap);
+    }
+
+    .tableau-row {
+      display: flex;
+      justify-content: center;
+      gap: var(--col-gap);
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .tableau-col {
+      position: relative;
+      flex-shrink: 0;
+      width: var(--card-w);
+      height: 100%;
+    }
+
+    .pile-slot {
+      width: var(--card-w);
+      height: var(--card-h);
+      border-radius: var(--card-r);
+      border: 1.5px dashed rgba(255,255,255,0.24);
+      background: rgba(0,0,0,0.18);
+      position: relative;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+    }
+    .pile-slot.transparent-slot {
+      border-color: transparent;
+      background: transparent;
+    }
+    .pile-slot.drop-hover {
+      border-color: #f5d061;
+      border-style: solid;
+      background: rgba(245,208,97,0.16);
+      box-shadow: 0 0 0 2px rgba(245,208,97,0.45);
+    }
+    .pile-slot.hint-target {
+      border-color: #fbbf24 !important;
+      border-style: solid !important;
+      box-shadow: 0 0 0 3px rgba(251,191,36,0.7), 0 0 16px rgba(251,191,36,0.45);
+      animation: hintPulse 0.85s ease-in-out infinite alternate;
+    }
+
+    .spider-runs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .spider-slot {
+      width: calc(var(--card-w) * 0.78);
+      height: calc(var(--card-h) * 0.78);
+      border-radius: 5px;
+      border: 1.2px dashed rgba(255,255,255,0.22);
+      background: rgba(0,0,0,0.18);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    /* Playing Cards */
+    .card {
+      position: absolute;
+      width: var(--card-w);
+      height: var(--card-h);
+      border-radius: var(--card-r);
+      box-shadow: 0 2px 5px rgba(0,0,0,0.36), 0 0 0 1px rgba(0,0,0,0.18);
+      overflow: hidden;
+      touch-action: none;
+      will-change: transform;
+      transition: transform 0.13s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.13s ease;
+    }
+    .card.selected {
+      box-shadow: 0 0 0 2.5px #fbbf24, 0 8px 16px rgba(0,0,0,0.48) !important;
+      transform: translateY(-3px);
+    }
+    .card.hint-source {
+      box-shadow: 0 0 0 3px #fbbf24, 0 0 16px rgba(251,191,36,0.6) !important;
+      animation: hintPulse 0.85s ease-in-out infinite alternate;
+    }
+    .card.drop-hover-card {
+      box-shadow: 0 0 0 2.5px #fbbf24, 0 6px 14px rgba(0,0,0,0.45) !important;
+    }
+    .card.dragging-hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    @keyframes hintPulse {
+      from { transform: translateY(0px) scale(1); }
+      to   { transform: translateY(-3px) scale(1.02); }
+    }
+
+    .card-face {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .card-face-ivory     { background: linear-gradient(160deg, #ffffff 0%, #faf8f4 100%); }
+    .card-face-parchment { background: linear-gradient(160deg, #fcf6e8 0%, #f3e6cc 100%); }
+    .card-face-culinary  { background: linear-gradient(160deg, #fffdf9 0%, #faf1e4 100%); }
+    .card-face-minimal   { background: linear-gradient(160deg, #fefefe 0%, #f1f3f5 100%); }
+
+    .corner-tl {
+      position: absolute;
+      top: 3px;
+      left: 4px;
+      display: flex;
+      align-items: center;
+      gap: 1px;
+      font-weight: 800;
+      line-height: 1;
+    }
+    .corner-tr {
+      position: absolute;
+      top: 3px;
+      right: 4px;
+      line-height: 1;
+      opacity: 0.86;
+    }
+    .corner-br {
+      position: absolute;
+      bottom: 3px;
+      right: 4px;
+      display: flex;
+      align-items: center;
+      gap: 1px;
+      font-weight: 800;
+      line-height: 1;
+      transform: rotate(180deg);
+    }
+    .card-center {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding-top: 10px;
+      padding-bottom: 4px;
+      pointer-events: none;
+    }
+
+    .stock-badge {
+      position: absolute;
+      bottom: 3px;
+      right: 3px;
+      background: rgba(0,0,0,0.78);
+      color: #f8d46b;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 5px;
+    }
+
+    /* Bottom Android Navigation / Action Bar */
+    .bottom-bar {
+      flex-shrink: 0;
+      background: rgba(12, 20, 17, 0.95);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      padding: 5px 4px 6px;
+      z-index: 30;
+    }
+    .nav-btn {
+      background: transparent;
+      border: none;
+      color: var(--fg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      padding: 6px 2px;
+      border-radius: 10px;
+      font-size: 10px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.12s ease, opacity 0.12s ease;
+    }
+    .nav-btn:active {
+      background: rgba(255,255,255,0.12);
+    }
+    .nav-btn:disabled {
+      opacity: 0.35;
+    }
+    .nav-btn.primary-nav {
+      color: var(--primary);
+    }
+    .nav-btn svg {
+      width: 20px;
+      height: 20px;
+    }
+
+    /* Auto-Complete Pill */
+    .autocomplete-bar {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 40;
+    }
+    .autocomplete-btn {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 20px;
+      border-radius: 999px;
+      border: none;
+      background: #f5c84c;
+      color: #1c1404;
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: 0 8px 22px rgba(0,0,0,0.45);
+      cursor: pointer;
+    }
+
+    /* Toast */
+    .toast {
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 50;
+      background: rgba(15, 20, 18, 0.92);
+      color: #f8f6f0;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 8px 16px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.16);
+      white-space: nowrap;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.4);
+    }
+
+    /* Drag Layer */
+    .drag-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 900;
+    }
+    .drag-stack {
+      position: absolute;
+      left: 0;
+      top: 0;
+      pointer-events: none;
+      filter: drop-shadow(0 16px 22px rgba(0,0,0,0.48));
+    }
+
+    /* Modals */
+    .hidden { display: none !important; }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      background: rgba(0,0,0,0.68);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    @media (min-width: 680px) {
+      .modal-backdrop {
+        align-items: center;
+        padding: 16px;
+      }
+    }
+
+    .modal-sheet {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px 20px 0 0;
+      width: 100%;
+      max-width: 820px;
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+    }
+    @media (min-width: 680px) {
+      .modal-sheet {
+        border-radius: 20px;
+      }
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .modal-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .modal-sub {
+      margin: 2px 0 0;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .btn-ghost {
+      background: rgba(255,255,255,0.08);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-primary {
+      background: var(--primary);
+      color: var(--primary-fg);
+      border: none;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* Theme Studio Layout */
+    .studio-body {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+    @media (min-width: 720px) {
+      .studio-body {
+        flex-direction: row;
+      }
+    }
+
+    .preview-stage {
+      flex-shrink: 0;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    @media (min-width: 720px) {
+      .preview-stage {
+        width: 245px;
+        border-bottom: none;
+        border-right: 1px solid var(--border);
+      }
+    }
+
+    .preview-pair {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .preview-card {
+      width: 82px;
+      height: 116px;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 8px 18px rgba(0,0,0,0.42), 0 0 0 1px rgba(0,0,0,0.16);
+    }
+    @media (min-width: 720px) {
+      .preview-card {
+        width: 96px;
+        height: 136px;
+      }
+    }
+
+    .studio-controls {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      min-width: 0;
+    }
+
+    .tabs-bar {
+      display: flex;
+      gap: 6px;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      overflow-x: auto;
+      flex-shrink: 0;
+    }
+    .tab-btn {
+      background: rgba(255,255,255,0.06);
+      color: var(--muted);
+      border: 1px solid transparent;
+      border-radius: 10px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--primary);
+      color: var(--primary-fg);
+    }
+
+    .tab-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .theme-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+    @media (min-width: 560px) {
+      .theme-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+
+    .theme-tile {
+      background: var(--surface-2);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      color: var(--fg);
+      cursor: pointer;
+    }
+    .theme-tile.active-tile {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 1.5px var(--primary);
+    }
+    .tile-thumb {
+      width: 64px;
+      height: 91px;
+      border-radius: 6px;
+      overflow: hidden;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.35);
+    }
+    .tile-name {
+      font-size: 11px;
+      font-weight: 700;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      width: 100%;
+    }
+    .tile-sub {
+      font-size: 10px;
+      color: var(--muted);
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      width: 100%;
+    }
+
+    .style-section-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin: 0 0 8px;
+    }
+    .style-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .style-option {
+      background: var(--surface-2);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      text-align: left;
+      color: var(--fg);
+      cursor: pointer;
+    }
+    .style-option.active-tile {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 1.5px var(--primary);
+    }
+    .table-option {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .swatch-dot {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      border: 1px solid rgba(255,255,255,0.25);
+      flex-shrink: 0;
+    }
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+    }
+    .toggle-row input {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--primary);
+    }
+
+    /* Rules & Victory Modals */
+    .dialog-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      width: calc(100% - 28px);
+      max-width: 440px;
+      max-height: 86vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      margin: auto;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.65);
+    }
+    .rules-body {
+      padding: 16px;
+      overflow-y: auto;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .rules-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 14px;
+    }
+    .stats-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    .stats-table th {
+      text-align: left;
+      color: var(--muted);
+      padding-bottom: 6px;
+      font-weight: 600;
+    }
+    .stats-table td {
+      padding: 7px 0;
+      border-top: 1px solid var(--border);
+    }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+    .win-box {
+      padding: 24px 20px 20px;
+      text-align: center;
+    }
+    .win-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin: 14px 0 18px;
+    }
+    .win-actions {
+      display: flex;
+      gap: 8px;
+    }
+    .win-actions button {
+      flex: 1;
+    }
+
+    #win-canvas {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 40;
+    }
+  </style>
+</head>
+<body>
+<div class="app-shell">
+
+  <!-- Top Bar -->
+  <header class="top-bar">
+    <div class="brand-group">
+      <div id="header-theme-badge" class="theme-mini-card" onclick="openThemeModal()" title="Customize Card Theme"></div>
+      <select id="mode-select" class="mode-select" aria-label="Solitaire Mode">
+        <option value="klondike1">Klondike — Draw 1</option>
+        <option value="klondike3">Klondike — Draw 3</option>
+        <option value="freecell">FreeCell</option>
+        <option value="spider1">Spider — 1 Suit</option>
+        <option value="spider2">Spider — 2 Suits</option>
+      </select>
+    </div>
+
+    <div class="stats-pill">
+      <div class="stat-item">
+        <span class="stat-label">Score</span>
+        <span id="stat-score" class="stat-val">0</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">Moves</span>
+        <span id="stat-moves" class="stat-val">0</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">Time</span>
+        <span id="stat-time" class="stat-val">0:00</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Playing Felt -->
+  <main id="game-table" class="table-surface table-emerald">
+    <div id="board-wrap" class="board-wrap">
+      <div id="top-row" class="top-row"></div>
+      <div id="tableau-row" class="tableau-row"></div>
+    </div>
+
+    <div id="autocomplete-bar" class="autocomplete-bar hidden">
+      <button class="autocomplete-btn" onclick="runAutoComplete()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        Auto-Complete
+      </button>
+    </div>
+
+    <div id="toast" class="toast"></div>
+    <canvas id="win-canvas" class="hidden"></canvas>
+  </main>
+
+  <!-- Ergonomic Android Bottom Action Bar -->
+  <nav class="bottom-bar" aria-label="Game Controls">
+    <button class="nav-btn primary-nav" onclick="openThemeModal()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".7" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".7" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".7" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".7" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.44-.18-.84-.44-1.13-.29-.29-.44-.65-.44-1.12a1.64 1.64 0 0 1 1.67-1.67h2c3.05 0 5.56-2.5 5.56-5.55C21.97 6.01 17.46 2 12 2z"/></svg>
+      <span>Themes</span>
+    </button>
+
+    <button class="nav-btn" onclick="showHint()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>
+      <span>Hint</span>
+    </button>
+
+    <button id="btn-undo" class="nav-btn" onclick="undoMove()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+      <span>Undo</span>
+    </button>
+
+    <button class="nav-btn" onclick="startNewGame()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+      <span>Deal</span>
+    </button>
+
+    <button class="nav-btn" onclick="toggleSound()">
+      <svg id="icon-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+      <svg id="icon-sound-off" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg>
+      <span id="sound-label">Sound</span>
+    </button>
+
+    <button class="nav-btn" onclick="openRulesModal()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      <span>Rules</span>
+    </button>
+  </nav>
+</div>
+
+<div id="drag-layer" class="drag-layer"></div>
+
+<!-- THEME STUDIO BOTTOM SHEET / MODAL -->
+<div id="theme-modal" class="modal-backdrop hidden">
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <div>
+        <h2 class="modal-title">Card &amp; Table Theme Studio</h2>
+        <p class="modal-sub">Country Flags &bull; World Cultures &bull; World Dishes</p>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button class="btn-ghost" onclick="randomizeTheme()">Random</button>
+        <button class="btn-primary" style="padding:7px 14px;" onclick="closeThemeModal()">Done</button>
+      </div>
+    </div>
+
+    <div class="studio-body">
+      <div id="theme-preview-stage" class="preview-stage table-surface table-emerald">
+        <div class="preview-pair">
+          <div id="preview-back" class="preview-card"></div>
+          <div id="preview-face" class="preview-card"></div>
+        </div>
+        <div style="position:relative;z-index:2;text-align:center;">
+          <div id="preview-title" style="font-size:14px;font-weight:700;color:#fff;">Morocco</div>
+          <div id="preview-sub" style="font-size:11px;color:rgba(255,255,255,0.8);">Country Flag &bull; Heritage Emblem</div>
+        </div>
+      </div>
+
+      <div class="studio-controls">
+        <div class="tabs-bar">
+          <button data-tab="flags" class="tab-btn" onclick="switchThemeTab('flags')">Flags (12)</button>
+          <button data-tab="cultures" class="tab-btn" onclick="switchThemeTab('cultures')">Cultures (8)</button>
+          <button data-tab="dishes" class="tab-btn" onclick="switchThemeTab('dishes')">Dishes (8)</button>
+          <button data-tab="style" class="tab-btn" onclick="switchThemeTab('style')">Faces &amp; Table</button>
+        </div>
+        <div id="theme-tab-content" class="tab-scroll"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- RULES & RECORDS MODAL -->
+<div id="rules-modal" class="modal-backdrop hidden">
+  <div class="dialog-card">
+    <div class="modal-header">
+      <h2 class="modal-title">How to Play &amp; Records</h2>
+      <button class="btn-ghost" onclick="closeRulesModal()">Close</button>
+    </div>
+    <div id="rules-content" class="rules-body"></div>
+  </div>
+</div>
+
+<!-- VICTORY MODAL -->
+<div id="win-modal" class="modal-backdrop hidden">
+  <div class="dialog-card">
+    <div class="win-box">
+      <div style="width:54px;height:54px;margin:0 auto 10px;border-radius:999px;background:rgba(232,190,84,0.18);border:1px solid rgba(232,190,84,0.5);display:flex;align-items:center;justify-content:center;color:#e8be54;">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+      </div>
+      <h2 style="margin:0;font-size:22px;font-weight:800;">Victory!</h2>
+      <p id="win-subtitle" style="margin:4px 0 0;font-size:12px;color:var(--muted);"></p>
+
+      <div class="win-grid">
+        <div>
+          <div class="stat-label">Score</div>
+          <div id="win-score" style="font-size:16px;font-weight:800;margin-top:3px;">0</div>
+        </div>
+        <div>
+          <div class="stat-label">Moves</div>
+          <div id="win-moves" style="font-size:16px;font-weight:800;margin-top:3px;">0</div>
+        </div>
+        <div>
+          <div class="stat-label">Time</div>
+          <div id="win-time" style="font-size:16px;font-weight:800;margin-top:3px;">0:00</div>
+        </div>
+      </div>
+
+      <div class="win-actions">
+        <button class="btn-ghost" onclick="shareVictory()">Share</button>
+        <button class="btn-ghost" onclick="closeWinModal(); openThemeModal();">Themes</button>
+        <button class="btn-primary" onclick="closeWinModal(); startNewGame();">Play Again</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = 'world_solitaire_android_v1';
+
+const FLAG_THEMES = [
+  { id: 'flag_morocco', name: 'Morocco', region: 'North Africa', accent: '#c1272d', secondary: '#006233', badge: 'star_ma' },
+  { id: 'flag_japan', name: 'Japan', region: 'East Asia', accent: '#bc002d', secondary: '#1e3a5f', badge: 'sun_jp' },
+  { id: 'flag_france', name: 'France', region: 'Europe', accent: '#002395', secondary: '#ed2939', badge: 'fleur' },
+  { id: 'flag_brazil', name: 'Brazil', region: 'South America', accent: '#009c3b', secondary: '#ffdf00', badge: 'globe_br' },
+  { id: 'flag_italy', name: 'Italy', region: 'Europe', accent: '#009246', secondary: '#ce2b37', badge: 'laurel' },
+  { id: 'flag_uk', name: 'United Kingdom', region: 'Europe', accent: '#012169', secondary: '#c8102e', badge: 'crown' },
+  { id: 'flag_korea', name: 'South Korea', region: 'East Asia', accent: '#cd2e3a', secondary: '#0047a0', badge: 'taegeuk' },
+  { id: 'flag_greece', name: 'Greece', region: 'Mediterranean', accent: '#0d5eaf', secondary: '#ffffff', badge: 'meander' },
+  { id: 'flag_mexico', name: 'Mexico', region: 'North America', accent: '#006847', secondary: '#ce1126', badge: 'sun_mx' },
+  { id: 'flag_egypt', name: 'Egypt', region: 'North Africa', accent: '#ce1126', secondary: '#c09300', badge: 'lotus' },
+  { id: 'flag_spain', name: 'Spain', region: 'Europe', accent: '#aa151b', secondary: '#f1bf00', badge: 'crown' },
+  { id: 'flag_canada', name: 'Canada', region: 'North America', accent: '#d80621', secondary: '#ffffff', badge: 'maple' },
+];
+
+const CULTURE_THEMES = [
+  { id: 'cult_zellige', name: 'Moroccan Zellige', region: 'Fez Geometric Tile', accent: '#0f5c6e', secondary: '#d99b26', badge: 'star8' },
+  { id: 'cult_seigaiha', name: 'Japanese Seigaiha', region: 'Wave & Sakura', accent: '#1b3556', secondary: '#f2b8c6', badge: 'sakura' },
+  { id: 'cult_celtic', name: 'Celtic Knotwork', region: 'Emerald & Gold', accent: '#144933', secondary: '#d4a843', badge: 'triquetra' },
+  { id: 'cult_aztec', name: 'Aztec Sun Stone', region: 'Turquoise & Gold', accent: '#125e66', secondary: '#e09f24', badge: 'sun_mx' },
+  { id: 'cult_artdeco', name: 'Parisian Art Deco', region: 'Gilded Sunburst', accent: '#1e242b', secondary: '#d9b566', badge: 'fan' },
+  { id: 'cult_norse', name: 'Norse Compass', region: 'Nordic Tapestry', accent: '#22364d', secondary: '#c9d6e3', badge: 'compass' },
+  { id: 'cult_persian', name: 'Persian Arabesque', region: 'Lapis & Ruby Tile', accent: '#1b3275', secondary: '#c93847', badge: 'lotus' },
+  { id: 'cult_kente', name: 'African Kente', region: 'Royal Woven Cloth', accent: '#b8291e', secondary: '#e8b323', badge: 'diamond_k' },
+];
+
+const DISH_THEMES = [
+  { id: 'dish_tagine', name: 'Moroccan Tagine', region: 'Spiced Clay Pot', accent: '#b84a27', secondary: '#e8b443', badge: 'tagine' },
+  { id: 'dish_ramen', name: 'Japanese Ramen', region: 'Steaming Broth Bowl', accent: '#9e2a2b', secondary: '#f2c14e', badge: 'ramen' },
+  { id: 'dish_pizza', name: 'Neapolitan Pizza', region: 'Margherita', accent: '#c0392b', secondary: '#27ae60', badge: 'pizza' },
+  { id: 'dish_croissant', name: 'Paris Croissant', region: 'Viennoiserie', accent: '#3c5a78', secondary: '#df9d3a', badge: 'croissant' },
+  { id: 'dish_tacos', name: 'Mexican Tacos', region: 'Lime & Cilantro', accent: '#1e6f4c', secondary: '#e67e22', badge: 'taco' },
+  { id: 'dish_biryani', name: 'Royal Biryani', region: 'Saffron Copper Pot', accent: '#7c2d12', secondary: '#eab308', badge: 'biryani' },
+  { id: 'dish_sushi', name: 'Sushi Platter', region: 'Nigiri & Maki', accent: '#1f2937', secondary: '#ef6c4d', badge: 'sushi' },
+  { id: 'dish_waffle', name: 'Belgian Waffle', region: 'Berries & Honey', accent: '#5b3a29', secondary: '#e0a43b', badge: 'waffle' },
+];
+
+const ALL_BACK_THEMES = [...FLAG_THEMES, ...CULTURE_THEMES, ...DISH_THEMES];
+
+const FACE_STYLES = [
+  { id: 'heritage', name: 'Heritage Emblem', desc: 'Warm parchment with themed emblems' },
+  { id: 'classic', name: 'Classic Ivory', desc: 'Crisp traditional playing card' },
+  { id: 'culinary', name: 'Themed Medallion', desc: 'Cream face with theme watermark' },
+  { id: 'minimal', name: 'Modern Clean', desc: 'Bold high-contrast indices' },
+];
+
+const TABLE_THEMES = [
+  { id: 'table-emerald', name: 'Emerald Felt', swatch: '#18593b', bar: '#0d2b1d' },
+  { id: 'table-zellige', name: 'Moroccan Teal', swatch: '#124f5b', bar: '#092830' },
+  { id: 'table-mahogany', name: 'Mahogany Club', swatch: '#4a2417', bar: '#26100a' },
+  { id: 'table-indigo', name: 'Kyoto Indigo', swatch: '#192d4a', bar: '#0c1626' },
+  { id: 'table-terracotta', name: 'Terracotta Linen', swatch: '#743622', bar: '#401c11' },
+  { id: 'table-slate', name: 'Slate Matte', swatch: '#282e37', bar: '#14181e' },
+];
+
+const MODE_INFO = {
+  klondike1: {
+    name: 'Klondike — Draw 1', short: 'Klondike 1', cols: 7,
+    rules: 'Build the 4 Foundation piles up by suit from Ace to King. Stack Tableau cards descending in alternating colors (red on black). Only Kings fill empty columns. Tap Stock to turn 1 card.'
+  },
+  klondike3: {
+    name: 'Klondike — Draw 3', short: 'Klondike 3', cols: 7,
+    rules: 'Classic challenging Klondike! Tap Stock to draw 3 cards into Waste; only the top card is playable. Build Foundations A→K by suit and Tableau descending in alternating colors.'
+  },
+  freecell: {
+    name: 'FreeCell', short: 'FreeCell', cols: 8,
+    rules: 'All 52 cards start face up across 8 columns. Park single cards in the 4 Free Cells. Build Foundations A→K by suit and Tableau descending in alternating colors.'
+  },
+  spider1: {
+    name: 'Spider — 1 Suit', short: 'Spider 1-Suit', cols: 10,
+    rules: '104 cards of Spades across 10 columns. Stack any card on a card 1 rank higher. Complete full King-to-Ace runs to automatically clear them! Fill empty columns before dealing from Stock.'
+  },
+  spider2: {
+    name: 'Spider — 2 Suits', short: 'Spider 2-Suit', cols: 10,
+    rules: '104 cards of Spades and Hearts. Drop cards on any suit 1 rank higher, but only same-suit descending runs can be dragged together and cleared (K→A).'
+  }
+};
+
+// -------------------- ANDROID NATIVE BRIDGE HELPERS --------------------
+
+function nativeHaptic(kind) {
+  if (!prefs.haptics) return;
+  try {
+    if (window.AndroidBridge && typeof window.AndroidBridge.haptic === 'function') {
+      window.AndroidBridge.haptic(kind);
+    }
+  } catch (_) {}
+}
+
+function nativeSyncBarColor(hex) {
+  try {
+    if (window.AndroidBridge && typeof window.AndroidBridge.setStatusBarColor === 'function') {
+      window.AndroidBridge.setStatusBarColor(hex);
+    }
+  } catch (_) {}
+}
+
+function shareVictory() {
+  const themeObj = getActiveBackThemeObj();
+  const msg = `I won World Solitaire (${MODE_INFO[state.mode].name}) with the ${themeObj.name} deck! Score: ${state.score} | Moves: ${state.moves} | Time: ${formatTime(elapsedSeconds)}`;
+  try {
+    if (window.AndroidBridge && typeof window.AndroidBridge.shareScore === 'function') {
+      window.AndroidBridge.shareScore(msg);
+      return;
+    }
+  } catch (_) {}
+  showToast('Victory score copied!');
+}
+
+window.handleAndroidBack = function () {
+  if (!document.getElementById('theme-modal').classList.contains('hidden')) {
+    closeThemeModal();
+    return true;
+  }
+  if (!document.getElementById('rules-modal').classList.contains('hidden')) {
+    closeRulesModal();
+    return true;
+  }
+  if (!document.getElementById('win-modal').classList.contains('hidden')) {
+    closeWinModal();
+    return true;
+  }
+  if (selectedSource) {
+    selectedSource = null;
+    renderBoard();
+    return true;
+  }
+  return false;
+};
+
+// -------------------- VECTOR CARD BACK GENERATOR --------------------
+
+let svgUidCounter = 0;
+
+function renderCardBackSVG(themeId) {
+  const uid = themeId + '_' + (++svgUidCounter);
+  const frameOuter = (innerContent, bgColor = '#fff', borderStroke = 'rgba(255,255,255,0.55)') => `
+    <svg viewBox="0 0 140 200" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" style="display:block">
+      <rect width="140" height="200" fill="#faf8f3"/>
+      <clipPath id="cp_${uid}"><rect x="6" y="6" width="128" height="188" rx="6"/></clipPath>
+      <g clip-path="url(#cp_${uid})">
+        <rect x="6" y="6" width="128" height="188" fill="${bgColor}"/>
+        ${innerContent}
+      </g>
+      <rect x="6" y="6" width="128" height="188" rx="6" fill="none" stroke="rgba(0,0,0,0.22)" stroke-width="1"/>
+      <rect x="10.5" y="10.5" width="119" height="179" rx="4" fill="none" stroke="${borderStroke}" stroke-width="1"/>
+    </svg>`;
+
+  switch (themeId) {
+    case 'flag_morocco':
+      return frameOuter(`
+        <rect x="6" y="6" width="128" height="188" fill="#c1272d"/>
+        <circle cx="70" cy="100" r="46" fill="none" stroke="#e4b855" stroke-width="1" stroke-dasharray="3 3" opacity="0.55"/>
+        <g transform="translate(70,100)">
+          <polygon points="0,-32 19,26 -30,-10 30,-10 -19,26" fill="none" stroke="#006233" stroke-width="5.2" stroke-linejoin="miter"/>
+          <polygon points="0,-32 19,26 -30,-10 30,-10 -19,26" fill="none" stroke="#0b7a42" stroke-width="2" stroke-linejoin="miter"/>
+        </g>
+        <circle cx="20" cy="20" r="3" fill="#e4b855" opacity="0.65"/><circle cx="120" cy="20" r="3" fill="#e4b855" opacity="0.65"/>
+        <circle cx="20" cy="180" r="3" fill="#e4b855" opacity="0.65"/><circle cx="120" cy="180" r="3" fill="#e4b855" opacity="0.65"/>
+      `, '#c1272d', 'rgba(232,193,102,0.7)');
+
+    case 'flag_japan':
+      return frameOuter(`
+        <rect x="6" y="6" width="128" height="188" fill="#fdfbf7"/>
+        <g opacity="0.12" stroke="#1d3557" stroke-width="1.2" fill="none">
+          <circle cx="70" cy="195" r="52"/><circle cx="70" cy="195" r="40"/><circle cx="70" cy="195" r="28"/>
+          <circle cx="70" cy="5" r="52"/><circle cx="70" cy="5" r="40"/><circle cx="70" cy="5" r="28"/>
+        </g>
+        <circle cx="70" cy="100" r="33" fill="#bc002d"/>
+        <circle cx="70" cy="100" r="38" fill="none" stroke="#bc002d" stroke-width="0.9" opacity="0.35"/>
+      `, '#fdfbf7', 'rgba(188,0,45,0.45)');
+
+    case 'flag_france':
+      return frameOuter(`
+        <rect x="6" y="6" width="42.7" height="188" fill="#002395"/>
+        <rect x="48.7" y="6" width="42.6" height="188" fill="#ffffff"/>
+        <rect x="91.3" y="6" width="42.7" height="188" fill="#ed2939"/>
+        <circle cx="70" cy="100" r="19" fill="#ffffff" stroke="#d4af37" stroke-width="1.6"/>
+        <path d="M70 86 C73 93 77 95 77 101 C77 105 73 107 70 112 C67 107 63 105 63 101 C63 95 67 93 70 86 Z" fill="#002395"/>
+        <path d="M61 101 Q70 97 79 101" stroke="#d4af37" stroke-width="2" fill="none"/>
+      `, '#ffffff', 'rgba(212,175,55,0.75)');
+
+    case 'flag_brazil':
+      return frameOuter(`
+        <rect x="6" y="6" width="128" height="188" fill="#009c3b"/>
+        <polygon points="70,28 122,100 70,172 18,100" fill="#ffdf00"/>
+        <circle cx="70" cy="100" r="28" fill="#002776"/>
+        <path d="M43 96 Q70 84 97 103" fill="none" stroke="#ffffff" stroke-width="4.5"/>
+        <g fill="#ffffff">
+          <circle cx="62" cy="108" r="1.7"/><circle cx="70" cy="114" r="2"/>
+          <circle cx="78" cy="109" r="1.6"/><circle cx="70" cy="104" r="1.5"/>
+          <circle cx="66" cy="86" r="1.5"/><circle cx="80" cy="91" r="1.4"/>
+        </g>
+      `, '#009c3b', 'rgba(255,223,0,0.7)');
+
+    case 'flag_italy':
+      return frameOuter(`
+        <rect x="6" y="6" width="42.7" height="188" fill="#009246"/>
+        <rect x="48.7" y="6" width="42.6" height="188" fill="#ffffff"/>
+        <rect x="91.3" y="6" width="42.7" height="188" fill="#ce2b37"/>
+        <circle cx="70" cy="100" r="18" fill="#ffffff" stroke="#c9a23f" stroke-width="1.5"/>
+        <polygon points="70,88 73,96 81,96 75,101 77,109 70,104 63,109 65,101 59,96 67,96" fill="#c9a23f"/>
+      `, '#ffffff', 'rgba(201,162,63,0.75)');
+
+    case 'flag_uk':
+      return frameOuter(`
+        <rect x="6" y="6" width="128" height="188" fill="#012169"/>
+        <line x1="6" y1="6" x2="134" y2="194" stroke="#ffffff" stroke-width="22"/>
+        <line x1="134" y1="6" x2="6" y2="194" stroke="#ffffff" stroke-width="22"/>
+        <line x1="6" y1="6" x2="134" y2="194" stroke="#c8102e" stroke-width="10"/>
+        <line x1="134" y1="6" x2="6" y2="194" stroke="#c8102e" stroke-width="10"/>
+        <rect x="54" y="6" width="32" height="188" fill="#ffffff"/>
+        <rect x="6" y="84" width="128" height="32" fill="#ffffff"/>
+        <rect x="60" y="6" width="20" height="188" fill="#c8102e"/>
+        <rect x="6" y="90" width="128" height="20" fill="#c8102e"/>
+      `, '#012169', 'rgba(255,255,255,0.75)');
+
+    case 'flag_korea':
+      return frameOuter(`
+        <rect x="6" y="6" width="128" height="188" fill="#ffffff"/>
+        <g transform="translate(70,100) rotate(-30)">
+          <circle r="28" fill="#cd2e3a"/>
+          <path d="M-28,0 A28,28 0 0,0 28,0 A14,14 0 0,0 0,0 A14,14 0 0,1 -28,0 Z" fill="#0047a0"/>
+          <circle cx="-14" cy="0" r="14" fill="#cd2e3a"/>
+        </g>
+        <g stroke="#18181b" stroke-width="3.2">
+          <g transform="translate(32,42) rotate(-38)"><line x1="-12" y1="-5" x2="12" y2="-5"/><line x1="-12" y1="0" x2="12" y2="0"/><line x1="-12" y1="5" x2="12" y2="5"/></g>
+          <g transform="translate(108,42) rotate(38)"><line x1="-12" y1="-5" x2="-2" y2="-5"/><line x1="2" y1="-5" x2="12" y2="-5"/><line x1="-12" y1="0" x2="12" y2="0"/><line x1="-12" y1="5" x2="-2" y2="5"/><line x1="2" y1="5" x2="12" y2="5"/></g>
+          <g transform="translate(32,158) rotate(38)"><line x1="-12" y1="-5" x2="12" y2="-5"/><line x1="-12" y1="0" x2="-2" y2="0"/><line x1="2" y1="0" x2="12" y2="0"/><line x1="-12" y1="5" x2="12" y2="5"/></g>
+          <g transform="translate(108,158) rotate(-38)"><line x1="-12" y1="-5" x2="-2" y2="-5"/><line x1="2" y1="-5" x2="12" y2="-5"/><line x1="-12" y1="0" x2="-2" y2="0"/><line x1="2" y1="0" x2="12" y2="0"/><line x1="-12" y1="5" x2="-2" y2="5"/><line x1="2" y1="5" x2="12" y2="5"/></g>
+        </g>
+      `, '#ffffff', 'rgba(0,71,160,0.45)');
+
+    case 'flag_greece':
+      return frameOuter(`
+        <rect x="6" y="6" width="128" height="188" fill="#0d5eaf"/>
+        <rect x="6" y="27" width="128" height="21" fill="#ffffff"/>
+        <rect x="6" y="69" width="128" height="21" fill="#ffffff"/>
+        <rect x="6" y="111" width="128" height="21" fill="#ffffff"/>
+        <rect x="6" y="153" width="128" height="21" fill="#ffffff"/>
+        <rect x="6" y="6" width="66" height="84" fill="#0d5eaf"/>
+        <rect x="31" y="6" width="16" height="84" fill="#ffffff"/>
+        <rect x="6" y="40" width="66" height="16" fill="#ffffff"/>
+      `, '#0d5eaf', 'rgba(255,255,255,0.75)');
+
+    case 'flag_mexico':
+      return frameOuter(`
+        <rect x="6" y="6" width="42.7" height="188" fill="#006847"/>
+        <rect x="48.7" y="6" width="42.6" height="188" fill="#ffffff"/>
+        <rect x="91.3" y="6" width="42.7" height="188" fill="#ce1126"/>
+        <circle cx="70" cy="100" r="20" fill="#ffffff" stroke="#c5942b" stroke-width="1.5"/>
+        <path d="M58 106 Q70 116 82 106" fill="none" stroke="#006847" stroke-width="3.2" stroke-linecap="round"/>
+        <path d="M70 86 L76 98 L70 104 L64 98 Z" fill="#8b5a2b"/>
+        <path d="M60 94 Q70 89 80 94" fill="none" stroke="#8b5a2b" stroke-width="2.5" stroke-linecap="round"/>
+      `, '#ffffff', 'rgba(197,148,43,0.7)');
+
+    case 'flag_egypt':
+      return frameOuter(`
+        <rect x="6" y="6" width="128" height="63" fill="#ce1126"/>
+        <rect x="6" y="69" width="128" height="62" fill="#ffffff"/>
+        <rect x="6" y="131" width="128" height="63" fill="#18181b"/>
+        <g transform="translate(70,100)">
+          <path d="M0,-19 L14,-8 L11,14 L0,19 L-11,14 L-14,-8 Z" fill="#c09300"/>
+          <path d="M-5,-7 L5,-7 L4,11 L-4,11 Z" fill="#f7e396"/>
+          <circle cx="0" cy="-14" r="3.5" fill="#c09300"/>
+        </g>
+      `, '#ffffff', 'rgba(192,147,0,0.75)');
+
+    case 'flag_spain':
+      return frameOuter(`
+        <rect x="6" y="6" width="128" height="47" fill="#aa151b"/>
+        <rect x="6" y="53" width="128" height="94" fill="#f1bf00"/>
+        <rect x="6" y="147" width="128" height="47" fill="#aa151b"/>
+        <g transform="translate(70,100)">
+          <rect x="-15" y="-17" width="30" height="34" rx="8" fill="#aa151b" stroke="#7c1d18" stroke-width="1.6"/>
+          <line x1="0" y1="-17" x2="0" y2="17" stroke="#f1bf00" stroke-width="1.4"/>
+          <line x1="-15" y1="0" x2="15" y2="0" stroke="#f1bf00" stroke-width="1.4"/>
+          <path d="M-11,-20 L-6,-27 L0,-22 L6,-27 L11,-20 Z" fill="#aa151b" stroke="#7c1d18" stroke-width="1"/>
+          <circle cx="0" cy="0" r="5" fill="#0038a8" stroke="#f1bf00" stroke-width="1.2"/>
+        </g>
+      `, '#f1bf00', 'rgba(241,191,0,0.75)');
+
+    case 'flag_canada':
+      return frameOuter(`
+        <rect x="6" y="6" width="32" height="188" fill="#d80621"/>
+        <rect x="38" y="6" width="64" height="188" fill="#ffffff"/>
+        <rect x="102" y="6" width="32" height="188" fill="#d80621"/>
+        <path d="M70 67 L74 82 L84 78 L80 91 L92 94 L84 101 L86 108 L73 106 L72 125 L68 125 L67 106 L54 108 L56 101 L48 94 L60 91 L56 78 L66 82 Z" fill="#d80621"/>
+      `, '#ffffff', 'rgba(216,6,33,0.45)');
+
+    case 'cult_zellige':
+      return frameOuter(`
+        <defs>
+          <pattern id="pat_zel_${uid}" width="32" height="32" patternUnits="userSpaceOnUse">
+            <rect width="32" height="32" fill="#0d4f5c"/>
+            <polygon points="16,2 20,12 30,16 20,20 16,30 12,20 2,16 12,12" fill="#e0a938"/>
+            <polygon points="16,7 19,13 25,16 19,19 16,25 13,19 7,16 13,13" fill="#177e89"/>
+            <circle cx="16" cy="16" r="3" fill="#faf3e0"/>
+            <polygon points="0,0 5,0 0,5" fill="#c1492f"/><polygon points="32,0 27,0 32,5" fill="#c1492f"/>
+            <polygon points="0,32 5,32 0,27" fill="#c1492f"/><polygon points="32,32 27,32 32,27" fill="#c1492f"/>
+          </pattern>
+        </defs>
+        <rect x="6" y="6" width="128" height="188" fill="url(#pat_zel_${uid})"/>
+        <g transform="translate(70,100)">
+          <rect x="-24" y="-24" width="48" height="48" fill="#0b3c47" stroke="#f0c35e" stroke-width="2"/>
+          <rect x="-24" y="-24" width="48" height="48" transform="rotate(45)" fill="#0b3c47" stroke="#f0c35e" stroke-width="2"/>
+          <polygon points="0,-18 5,-5 18,0 5,5 0,18 -5,5 -18,0 -5,-5" fill="#e0a938"/>
+          <circle cx="0" cy="0" r="6" fill="#c1492f" stroke="#faf3e0" stroke-width="1.5"/>
+        </g>
+      `, '#0d4f5c', 'rgba(240,195,94,0.85)');
+
+    case 'cult_seigaiha':
+      return frameOuter(`
+        <defs>
+          <pattern id="pat_sei_${uid}" width="36" height="18" patternUnits="userSpaceOnUse">
+            <rect width="36" height="18" fill="#172d4a"/>
+            <g fill="none" stroke="#8db3d9" stroke-width="1.15" opacity="0.65">
+              <circle cx="18" cy="18" r="16"/><circle cx="18" cy="18" r="11"/><circle cx="18" cy="18" r="6"/>
+              <circle cx="0" cy="9" r="16"/><circle cx="0" cy="9" r="11"/><circle cx="0" cy="9" r="6"/>
+              <circle cx="36" cy="9" r="16"/><circle cx="36" cy="9" r="11"/><circle cx="36" cy="9" r="6"/>
+            </g>
+          </pattern>
+        </defs>
+        <rect x="6" y="6" width="128" height="188" fill="url(#pat_sei_${uid})"/>
+        <circle cx="70" cy="100" r="30" fill="#13243b" stroke="#e4c278" stroke-width="1.8"/>
+        <g transform="translate(70,100)">
+          <g fill="#f6c1cf" stroke="#d97b93" stroke-width="0.9">
+            <path d="M0,-4 C-6,-14 -4,-22 0,-20 C4,-22 6,-14 0,-4 Z" transform="rotate(0)"/>
+            <path d="M0,-4 C-6,-14 -4,-22 0,-20 C4,-22 6,-14 0,-4 Z" transform="rotate(72)"/>
+            <path d="M0,-4 C-6,-14 -4,-22 0,-20 C4,-22 6,-14 0,-4 Z" transform="rotate(144)"/>
+            <path d="M0,-4 C-6,-14 -4,-22 0,-20 C4,-22 6,-14 0,-4 Z" transform="rotate(216)"/>
+            <path d="M0,-4 C-6,-14 -4,-22 0,-20 C4,-22 6,-14 0,-4 Z" transform="rotate(288)"/>
+          </g>
+          <circle r="4.5" fill="#e4c278"/>
+        </g>
+      `, '#172d4a', 'rgba(228,194,120,0.75)');
+
+    case 'cult_celtic':
+      return frameOuter(`
+        <rect x="6" y="6" width="128" height="188" fill="#13422e"/>
+        <rect x="16" y="16" width="108" height="168" rx="4" fill="none" stroke="#d6ad4e" stroke-width="2" stroke-dasharray="8 4"/>
+        <g transform="translate(70,100)" fill="none" stroke="#e0ba5e" stroke-width="4.5" stroke-linejoin="round">
+          <circle r="34" stroke-width="2.2" opacity="0.65"/>
+          <path d="M0,-30 C24,-10 22,22 -22,16 C-6,-6 14,-16 0,-30 Z"/>
+          <path d="M0,-30 C24,-10 22,22 -22,16 C-6,-6 14,-16 0,-30 Z" transform="rotate(120)"/>
+          <path d="M0,-30 C24,-10 22,22 -22,16 C-6,-6 14,-16 0,-30 Z" transform="rotate(240)"/>
+          <circle r="15" stroke="#13422e" stroke-width="2.5"/><circle r="15" stroke="#e0ba5e" stroke-width="2"/>
+        </g>
+      `, '#13422e', 'rgba(224,186,94,0.8)');
+
+    case 'cult_aztec':
+      return frameOuter(`
+        <rect x="6" y="6" width="128" height="188" fill="#124a52"/>
+        <g fill="none" stroke="#e5a935" stroke-width="2">
+          <path d="M16,28 h14 v-12 h80 v12 h14"/><path d="M16,172 h14 v12 h80 v-12 h14"/>
+        </g>
+        <g transform="translate(70,100)">
+          <circle r="40" fill="#0d343a" stroke="#e5a935" stroke-width="2.5"/>
+          <circle r="31" fill="none" stroke="#c94b2e" stroke-width="4" stroke-dasharray="5 4"/>
+          <polygon points="0,-46 5,-35 -5,-35" fill="#e5a935"/><polygon points="0,46 5,35 -5,35" fill="#e5a935"/>
+          <polygon points="-46,0 -35,5 -35,-5" fill="#e5a935"/><polygon points="46,0 35,5 35,-5" fill="#e5a935"/>
+          <polygon points="0,-24 7,-7 24,0 7,7 0,24 -7,7 -24,0 -7,-7" fill="#e5a935"/>
+          <circle r="10" fill="#c94b2e" stroke="#f7e2a8" stroke-width="1.5"/>
+        </g>
+      `, '#124a52', 'rgba(229,169,53,0.8)');
+
+    case 'cult_artdeco':
+      return frameOuter(`
+        <defs>
+          <pattern id="pat_deco_${uid}" width="40" height="40" patternUnits="userSpaceOnUse">
+            <rect width="40" height="40" fill="#1c222a"/>
+            <path d="M20,40 L0,10 M20,40 L10,5 M20,40 L20,0 M20,40 L30,5 M20,40 L40,10" stroke="#d9b462" stroke-width="0.9" opacity="0.55"/>
+            <path d="M0,40 A20,20 0 0,1 40,40" fill="none" stroke="#d9b462" stroke-width="1.1" opacity="0.7"/>
+          </pattern>
+        </defs>
+        <rect x="6" y="6" width="128" height="188" fill="url(#pat_deco_${uid})"/>
+        <g transform="translate(70,100)">
+          <polygon points="0,-44 26,0 0,44 -26,0" fill="#181d24" stroke="#e4c377" stroke-width="2"/>
+          <polygon points="0,-32 18,0 0,32 -18,0" fill="none" stroke="#e4c377" stroke-width="1.2"/>
+          <polygon points="0,-16 9,0 0,16 -9,0" fill="#d9b462"/>
+        </g>
+      `, '#1c222a', 'rgba(228,195,119,0.85)');
+
+    case 'cult_norse':
+      return frameOuter(`
+        <rect x="6" y="6" width="128" height="188" fill="#1f3247"/>
+        <rect x="17" y="17" width="106" height="166" fill="none" stroke="#c8d7e6" stroke-width="1.5"/>
+        <g transform="translate(70,100)" stroke="#dbe7f2" stroke-width="2.2" stroke-linecap="round">
+          <circle r="36" fill="none" stroke-width="1.4" opacity="0.6"/>
+          <circle r="28" fill="none" stroke-dasharray="3 4" stroke-width="1.2" opacity="0.7"/>
+          <line x1="0" y1="-34" x2="0" y2="34"/><line x1="-34" y1="0" x2="34" y2="0"/>
+          <line x1="-24" y1="-24" x2="24" y2="24"/><line x1="24" y1="-24" x2="-24" y2="24"/>
+          <path d="M-6,-28 L0,-34 L6,-28 M-6,28 L0,34 L6,28 M-28,-6 L-34,0 L-28,6 M28,-6 L34,0 L28,6" fill="none"/>
+          <circle r="7" fill="#1f3247" stroke="#d4af37" stroke-width="2.2"/>
+        </g>
+      `, '#1f3247', 'rgba(200,215,230,0.7)');
+
+    case 'cult_persian':
+      return frameOuter(`
+        <rect x="6" y="6" width="128" height="188" fill="#182b63"/>
+        <g fill="none" stroke="#e5be6a" stroke-width="1.2" opacity="0.55">
+          <path d="M20,20 Q70,45 120,20 M20,180 Q70,155 120,180"/><ellipse cx="70" cy="100" rx="46" ry="68"/>
+        </g>
+        <g transform="translate(70,100)">
+          <path d="M0,-48 C22,-32 32,-18 32,0 C32,18 22,32 0,48 C-22,32 -32,18 -32,0 C-32,-18 -22,-32 0,-48 Z" fill="#a82838" stroke="#f0c869" stroke-width="2"/>
+          <path d="M0,-30 C13,-19 19,-10 19,0 C19,10 13,19 0,30 C-13,19 -19,10 -19,0 C-19,-10 -13,-19 0,-30 Z" fill="#182b63" stroke="#f0c869" stroke-width="1.4"/>
+          <circle r="8" fill="#f0c869"/><circle r="3.5" fill="#a82838"/>
+        </g>
+      `, '#182b63', 'rgba(240,200,105,0.8)');
+
+    case 'cult_kente':
+      return frameOuter(`
+        <rect x="6" y="6" width="128" height="188" fill="#18181b"/>
+        <rect x="6" y="18" width="128" height="22" fill="#e5a922"/>
+        <rect x="6" y="46" width="128" height="16" fill="#147a43"/>
+        <rect x="6" y="68" width="128" height="64" fill="#b8291e"/>
+        <rect x="6" y="138" width="128" height="16" fill="#147a43"/>
+        <rect x="6" y="160" width="128" height="22" fill="#e5a922"/>
+        <g fill="#18181b">
+          <rect x="24" y="18" width="12" height="22"/><rect x="64" y="18" width="12" height="22"/><rect x="104" y="18" width="12" height="22"/>
+          <rect x="24" y="160" width="12" height="22"/><rect x="64" y="160" width="12" height="22"/><rect x="104" y="160" width="12" height="22"/>
+        </g>
+        <g transform="translate(70,100)">
+          <polygon points="0,-26 30,0 0,26 -30,0" fill="#e5a922" stroke="#18181b" stroke-width="2.5"/>
+          <polygon points="0,-14 16,0 0,14 -16,0" fill="#147a43"/>
+          <polygon points="0,-6 7,0 0,6 -7,0" fill="#faf5e8"/>
+        </g>
+      `, '#18181b', 'rgba(229,169,34,0.85)');
+
+    case 'dish_tagine':
+      return frameOuter(`
+        <rect x="6" y="6" width="128" height="188" fill="#8f361e"/>
+        <circle cx="70" cy="96" r="46" fill="#a84326" stroke="#f0c35e" stroke-width="1.3" stroke-dasharray="4 3"/>
+        <path d="M62,56 Q58,47 64,40 M70,52 Q75,43 69,35 M78,56 Q82,47 76,40" fill="none" stroke="#fbe5b4" stroke-width="2" stroke-linecap="round" opacity="0.8"/>
+        <path d="M36,104 L64,63 Q70,55 76,63 L104,104 Z" fill="#d97236" stroke="#5c2110" stroke-width="2"/>
+        <circle cx="70" cy="59" r="5" fill="#e89a4c" stroke="#5c2110" stroke-width="1.8"/>
+        <path d="M46,91 L94,91" stroke="#f6d57a" stroke-width="2.4" stroke-dasharray="5 3"/>
+        <path d="M31,104 L109,104 L100,122 Q70,128 40,122 Z" fill="#c45628" stroke="#5c2110" stroke-width="2"/>
+        <circle cx="52" cy="144" r="5" fill="#708c32"/><circle cx="70" cy="144" r="6" fill="#f4ca44"/><circle cx="88" cy="144" r="5" fill="#708c32"/>
+        <text x="70" y="171" text-anchor="middle" fill="#fbe5b4" font-size="11" font-weight="700" letter-spacing="2.2" font-family="Georgia, serif">TAGINE</text>
+      `, '#8f361e', 'rgba(240,195,94,0.75)');
+
+    case 'dish_ramen':
+      return frameOuter(`
+        <rect x="6" y="6" width="128" height="188" fill="#7d1f23"/>
+        <circle cx="70" cy="96" r="46" fill="#99282d" stroke="#f5d178" stroke-width="1.2"/>
+        <line x1="82" y1="54" x2="114" y2="42" stroke="#f0c878" stroke-width="3" stroke-linecap="round"/>
+        <line x1="84" y1="62" x2="116" y2="54" stroke="#e0b05c" stroke-width="3" stroke-linecap="round"/>
+        <rect x="42" y="64" width="16" height="24" rx="2" fill="#1e2d24" transform="rotate(-12 50 76)"/>
+        <rect x="52" y="61" width="15" height="24" rx="2" fill="#273b2f" transform="rotate(-4 59 73)"/>
+        <ellipse cx="70" cy="94" rx="37" ry="12" fill="#e8a63c"/>
+        <ellipse cx="56" cy="91" rx="10" ry="7" fill="#fffdf7"/><circle cx="56" cy="91" r="4.3" fill="#f27a1d"/>
+        <circle cx="83" cy="90" r="8" fill="#ffffff"/>
+        <path d="M83,90 m-4,0 a4,4 0 1,1 8,0 a2.5,2.5 0 1,1 -5,0" fill="none" stroke="#e86f8c" stroke-width="1.8" stroke-linecap="round"/>
+        <path d="M32,94 Q34,129 70,129 Q106,129 108,94 Z" fill="#1e242b" stroke="#f5d178" stroke-width="1.8"/>
+        <path d="M40,104 L100,104" stroke="#c83e3b" stroke-width="3.5"/>
+        <rect x="56" y="128" width="28" height="6" rx="2" fill="#1e242b"/>
+        <text x="70" y="171" text-anchor="middle" fill="#fce8b8" font-size="11" font-weight="700" letter-spacing="2.4" font-family="Georgia, serif">RAMEN</text>
+      `, '#7d1f23', 'rgba(245,209,120,0.75)');
+
+    case 'dish_pizza':
+      return frameOuter(`
+        <rect x="6" y="6" width="128" height="188" fill="#1f5c3a"/>
+        <rect x="6" y="14" width="128" height="8" fill="#c0392b" opacity="0.85"/>
+        <rect x="6" y="178" width="128" height="8" fill="#c0392b" opacity="0.85"/>
+        <circle cx="70" cy="96" r="42" fill="#e0a458" stroke="#9e6224" stroke-width="2.5"/>
+        <circle cx="70" cy="96" r="35" fill="#c93628"/>
+        <circle cx="56" cy="84" r="9" fill="#fff7e1"/><circle cx="84" cy="86" r="10" fill="#fff7e1"/>
+        <circle cx="68" cy="108" r="10" fill="#fff7e1"/><circle cx="82" cy="110" r="7" fill="#fff7e1"/>
+        <circle cx="53" cy="104" r="7" fill="#fff7e1"/><circle cx="70" cy="82" r="7" fill="#fff7e1"/>
+        <ellipse cx="69" cy="95" rx="7" ry="4" fill="#2e8b47" transform="rotate(-25 69 95)"/>
+        <ellipse cx="83" cy="99" rx="6" ry="3.5" fill="#2e8b47" transform="rotate(30 83 99)"/>
+        <ellipse cx="57" cy="95" rx="6" ry="3.5" fill="#2e8b47" transform="rotate(15 57 95)"/>
+        <text x="70" y="167" text-anchor="middle" fill="#fff7e1" font-size="11" font-weight="700" letter-spacing="2.5" font-family="Georgia, serif">PIZZA</text>
+      `, '#1f5c3a', 'rgba(255,247,225,0.7)');
+
+    case 'dish_croissant':
+      return frameOuter(`
+        <rect x="6" y="6" width="128" height="188" fill="#29435c"/>
+        <circle cx="70" cy="96" r="44" fill="#355573" stroke="#edd29f" stroke-width="1.2"/>
+        <g transform="translate(70,96)">
+          <path d="M-36,12 C-34,-18 -14,-28 0,-28 C14,-28 34,-18 36,12 C28,22 18,16 14,6 C8,0 -8,0 -14,6 C-18,16 -28,22 -36,12 Z" fill="#e09a38" stroke="#8c5315" stroke-width="2"/>
+          <path d="M-16,-23 C-10,-8 -10,4 -13,11 M16,-23 C10,-8 10,4 13,11 M-27,-12 C-20,-2 -20,8 -23,16 M27,-12 C20,-2 20,8 23,16" fill="none" stroke="#9e5e18" stroke-width="2" stroke-linecap="round"/>
+          <ellipse cx="0" cy="-14" rx="10" ry="4" fill="#f7c873" opacity="0.65"/>
+        </g>
+        <text x="70" y="168" text-anchor="middle" fill="#f7e3bd" font-size="10.5" font-weight="700" letter-spacing="1.8" font-family="Georgia, serif">CROISSANT</text>
+      `, '#29435c', 'rgba(237,210,159,0.75)');
+
+    case 'dish_tacos':
+      return frameOuter(`
+        <rect x="6" y="6" width="128" height="188" fill="#175c42"/>
+        <circle cx="70" cy="96" r="45" fill="#1f7051" stroke="#f5cb5c" stroke-width="1.3"/>
+        <circle cx="52" cy="88" r="8" fill="#4aa947"/><circle cx="64" cy="83" r="9" fill="#d93829"/>
+        <circle cx="78" cy="84" r="9" fill="#4aa947"/><circle cx="89" cy="89" r="7" fill="#f4b942"/>
+        <circle cx="70" cy="88" r="7" fill="#7c3a1d"/>
+        <path d="M32,112 A38,34 0 0,1 108,112 Z" fill="#f2c14e" stroke="#b57618" stroke-width="2"/>
+        <path d="M56,125 A15,15 0 0,0 84,125 Z" fill="#82c91e" stroke="#2f6e18" stroke-width="1.8"/>
+        <text x="70" y="169" text-anchor="middle" fill="#fef0c7" font-size="11" font-weight="700" letter-spacing="2.5" font-family="Georgia, serif">TACOS</text>
+      `, '#175c42', 'rgba(245,203,92,0.75)');
+
+    case 'dish_biryani':
+      return frameOuter(`
+        <rect x="6" y="6" width="128" height="188" fill="#5e1f14"/>
+        <circle cx="70" cy="96" r="45" fill="#782a1c" stroke="#f2be42" stroke-width="1.3"/>
+        <path d="M60,58 Q56,49 62,43 M70,54 Q75,45 69,38 M80,58 Q84,49 78,43" fill="none" stroke="#f7dda4" stroke-width="2" stroke-linecap="round"/>
+        <path d="M40,92 Q70,63 100,92 Z" fill="#f6d365"/>
+        <ellipse cx="70" cy="72" rx="6" ry="3.2" fill="#2e8b47" transform="rotate(-18 70 72)"/>
+        <path d="M36,92 L104,92 C108,118 94,128 70,128 C46,128 32,118 36,92 Z" fill="#c86b32" stroke="#52210b" stroke-width="2"/>
+        <rect x="34" y="88" width="72" height="7" rx="3" fill="#e08d4f" stroke="#52210b" stroke-width="1.5"/>
+        <text x="70" y="169" text-anchor="middle" fill="#fce4a8" font-size="11" font-weight="700" letter-spacing="2.2" font-family="Georgia, serif">BIRYANI</text>
+      `, '#5e1f14', 'rgba(242,190,66,0.75)');
+
+    case 'dish_sushi':
+      return frameOuter(`
+        <rect x="6" y="6" width="128" height="188" fill="#1e2730"/>
+        <rect x="26" y="62" width="88" height="66" rx="6" fill="#d9b478" stroke="#8a6835" stroke-width="2"/>
+        <rect x="37" y="72" width="32" height="15" rx="6" fill="#ffffff"/>
+        <path d="M35,77 Q53,66 71,77 Q53,84 35,77 Z" fill="#f26b44"/>
+        <circle cx="92" cy="82" r="11" fill="#18221e"/><circle cx="92" cy="82" r="8.2" fill="#ffffff"/><circle cx="92" cy="82" r="4" fill="#d93829"/>
+        <circle cx="52" cy="108" r="11" fill="#18221e"/><circle cx="52" cy="108" r="8.2" fill="#ffffff"/><circle cx="52" cy="108" r="4" fill="#52b755"/>
+        <rect x="72" y="101" width="32" height="15" rx="6" fill="#ffffff"/>
+        <path d="M70,106 Q88,95 106,106 Q88,113 70,106 Z" fill="#c92a2a"/>
+        <text x="70" y="167" text-anchor="middle" fill="#f3e5cc" font-size="11" font-weight="700" letter-spacing="2.6" font-family="Georgia, serif">SUSHI</text>
+      `, '#1e2730', 'rgba(217,180,120,0.75)');
+
+    case 'dish_waffle':
+    default:
+      return frameOuter(`
+        <rect x="6" y="6" width="128" height="188" fill="#4f3224"/>
+        <circle cx="70" cy="96" r="45" fill="#664230" stroke="#f0c878" stroke-width="1.2"/>
+        <rect x="38" y="64" width="64" height="64" rx="11" fill="#e5a63c" stroke="#996215" stroke-width="2.2"/>
+        <g fill="#c27f1d">
+          <rect x="46" y="72" width="12" height="12" rx="2"/><rect x="64" y="72" width="12" height="12" rx="2"/><rect x="82" y="72" width="12" height="12" rx="2"/>
+          <rect x="46" y="90" width="12" height="12" rx="2"/><rect x="64" y="90" width="12" height="12" rx="2"/><rect x="82" y="90" width="12" height="12" rx="2"/>
+          <rect x="46" y="108" width="12" height="12" rx="2"/><rect x="64" y="108" width="12" height="12" rx="2"/><rect x="82" y="108" width="12" height="12" rx="2"/>
+        </g>
+        <circle cx="70" cy="94" r="11" fill="#fffdf9"/>
+        <path d="M64,87 Q70,75 76,87 Q70,96 64,87 Z" fill="#d92638"/>
+        <circle cx="58" cy="100" r="4.5" fill="#2c3e80"/><circle cx="81" cy="101" r="4.5" fill="#2c3e80"/>
+        <text x="70" y="168" text-anchor="middle" fill="#fce8c5" font-size="11" font-weight="700" letter-spacing="2.3" font-family="Georgia, serif">WAFFLE</text>
+      `, '#4f3224', 'rgba(240,200,120,0.75)');
+  }
+}
+
+function renderThemeMiniEmblem(badge, accent, secondary) {
+  switch (badge) {
+    case 'star_ma': return `<polygon points="0,-16 9.5,13 -15,-5 15,-5 -9.5,13" fill="none" stroke="${secondary}" stroke-width="2.5"/>`;
+    case 'sun_jp': return `<circle r="13" fill="${accent}"/>`;
+    case 'maple': return `<path d="M0,-16 L2,-7 L8,-9 L6,-1 L13,1 L8,5 L9,9 L1,8 L1,16 L-1,16 L-1,8 L-9,9 L-8,5 L-13,1 L-6,-1 L-8,-9 L-2,-7 Z" fill="${accent}"/>`;
+    case 'sakura': return `<g fill="${secondary}" stroke="${accent}" stroke-width="0.9"><circle cx="0" cy="-8" r="5"/><circle cx="7.6" cy="-2.5" r="5"/><circle cx="4.7" cy="6.5" r="5"/><circle cx="-4.7" cy="6.5" r="5"/><circle cx="-7.6" cy="-2.5" r="5"/></g><circle r="3.5" fill="#e5b84b"/>`;
+    case 'star8': return `<polygon points="0,-15 4,-4 15,0 4,4 0,15 -4,4 -15,0 -4,-4" fill="${secondary}" stroke="${accent}" stroke-width="1.2"/>`;
+    case 'tagine': return `<path d="M-13,4 L0,-14 L13,4 Z" fill="${accent}"/><path d="M-15,4 L15,4 L11,12 L-11,12 Z" fill="${secondary}"/>`;
+    case 'ramen': return `<path d="M-14,-2 Q-12,13 0,13 Q12,13 14,-2 Z" fill="${accent}"/><ellipse cx="0" cy="-2" rx="14" ry="4" fill="${secondary}"/>`;
+    case 'pizza': return `<path d="M0,-15 L14,12 Q0,17 -14,12 Z" fill="#e5a93c" stroke="${accent}" stroke-width="1.5"/><circle cx="-3" cy="2" r="2.5" fill="${accent}"/><circle cx="4" cy="5" r="2.5" fill="${accent}"/>`;
+    case 'croissant': return `<path d="M-15,5 C-14,-10 -6,-13 0,-13 C6,-13 14,-10 15,5 C10,10 6,6 4,2 C1,-1 -1,-1 -4,2 C-6,6 -10,10 -15,5 Z" fill="${secondary}" stroke="${accent}" stroke-width="1.3"/>`;
+    case 'taco': return `<path d="M-15,8 A15,14 0 0,1 15,8 Z" fill="${secondary}" stroke="${accent}" stroke-width="1.5"/>`;
+    case 'sushi': return `<circle r="13" fill="#1e2730"/><circle r="9.5" fill="#ffffff"/><circle r="4.5" fill="${secondary}"/>`;
+    case 'waffle': return `<rect x="-12" y="-12" width="24" height="24" rx="4" fill="${secondary}" stroke="${accent}" stroke-width="1.5"/>`;
+    case 'biryani': return `<path d="M-13,-2 Q0,-14 13,-2 Z" fill="${secondary}"/><path d="M-14,-2 L14,-2 Q12,12 0,12 Q-12,12 -14,-2 Z" fill="${accent}"/>`;
+    default: return `<polygon points="0,-14 11,0 0,14 -11,0" fill="none" stroke="${accent}" stroke-width="2"/><circle r="4.5" fill="${secondary}"/>`;
+  }
+}
+
+// -------------------- CARD FACE --------------------
+
+const SUIT_SYMBOLS = { S: '♠', H: '♥', D: '♦', C: '♣' };
+const RANK_LABELS = { 1:'A', 2:'2', 3:'3', 4:'4', 5:'5', 6:'6', 7:'7', 8:'8', 9:'9', 10:'10', 11:'J', 12:'Q', 13:'K' };
+
+function getSuitColor(suit) {
+  if (prefs.fourColor) {
+    return { S: '#18181b', H: '#c81e2b', D: '#1d56b3', C: '#167943' }[suit];
+  }
+  return (suit === 'H' || suit === 'D') ? '#c81e2b' : '#18181b';
+}
+function getCardColorGroup(suit) { return (suit === 'H' || suit === 'D') ? 'red' : 'black'; }
+function getActiveBackThemeObj() { return ALL_BACK_THEMES.find(t => t.id === prefs.cardBack) || FLAG_THEMES[0]; }
+
+function renderCardFaceHTML(card) {
+  const rank = RANK_LABELS[card.rank];
+  const sym = SUIT_SYMBOLS[card.suit];
+  const color = getSuitColor(card.suit);
+  const faceStyle = prefs.faceStyle;
+  const theme = getActiveBackThemeObj();
+
+  const isCourt = card.rank >= 11;
+  const isAce = card.rank === 1;
+  const isCompact = currentCardWidth < 66;
+  const isUltraCompact = currentCardWidth < 44;
+
+  const faceClass =
+    faceStyle === 'heritage' ? 'card-face-parchment' :
+    faceStyle === 'culinary' ? 'card-face-culinary' :
+    faceStyle === 'minimal' ? 'card-face-minimal' : 'card-face-ivory';
+
+  const cornerSize = isUltraCompact ? '10px' : isCompact ? '13px' : (faceStyle === 'minimal' ? '17px' : '15px');
+  const cornerSuitSize = isUltraCompact ? '10px' : isCompact ? '12px' : (faceStyle === 'minimal' ? '15px' : '14px');
+
+  let centerMarkup = '';
+  if (isCompact) {
+    const pipSize = Math.max(15, Math.round(currentCardWidth * 0.45));
+    centerMarkup = `
+      <div style="display:flex;flex-direction:column;align-items:center;line-height:1;color:${color}">
+        <span style="font-size:${pipSize}px;">${sym}</span>
+        ${isCourt ? `<span style="font-size:9px;font-weight:800;opacity:0.75;margin-top:1px;">${rank}</span>` : ''}
+      </div>`;
+  } else if (faceStyle === 'heritage' && (isCourt || isAce)) {
+    const crownLabel = card.rank === 13 ? 'KING' : card.rank === 12 ? 'QUEEN' : card.rank === 11 ? 'JACK' : 'ACE';
+    centerMarkup = `
+      <div style="width:68%;height:62%;border-radius:6px;border:1px solid ${theme.accent}44;background:linear-gradient(180deg,${theme.accent}0e,${theme.secondary}18);display:flex;flex-direction:column;align-items:center;justify-content:center;">
+        <svg viewBox="-20 -20 40 40" width="32" height="32">${renderThemeMiniEmblem(theme.badge, theme.accent, theme.secondary)}</svg>
+        <div style="font-size:9px;font-weight:800;letter-spacing:0.08em;color:${color};opacity:0.85;margin-top:2px;">${crownLabel}</div>
+        <div style="font-size:13px;line-height:1;color:${color};margin-top:1px;">${sym}</div>
+      </div>`;
+  } else if (faceStyle === 'culinary') {
+    centerMarkup = `
+      <div style="position:relative;display:flex;align-items:center;justify-content:center;width:100%;height:100%;">
+        <svg viewBox="-20 -20 40 40" width="40" height="40" style="position:absolute;opacity:0.18;">${renderThemeMiniEmblem(theme.badge, theme.accent, theme.secondary)}</svg>
+        <div style="position:relative;display:flex;flex-direction:column;align-items:center;line-height:1;color:${color}">
+          <span style="font-size:${isAce ? 32 : 27}px;">${sym}</span>
+          ${isCourt ? `<span style="font-size:11px;font-weight:800;margin-top:2px;">${rank}</span>` : ''}
+        </div>
+      </div>`;
+  } else {
+    centerMarkup = `
+      <div style="display:flex;flex-direction:column;align-items:center;line-height:1;color:${color}">
+        <span style="font-size:${isAce ? 34 : 28}px;">${sym}</span>
+        ${isCourt ? `<span style="font-size:12px;font-weight:800;margin-top:2px;">${rank}</span>` : ''}
+      </div>`;
+  }
+
+  return `
+    <div class="card-face ${faceClass}">
+      <div class="corner-tl" style="color:${color}">
+        <span style="font-size:${cornerSize};letter-spacing:-0.04em;">${rank}</span>
+        <span style="font-size:${cornerSuitSize};">${sym}</span>
+      </div>
+      ${!isCompact ? `<div class="corner-tr" style="color:${color};font-size:${cornerSuitSize};">${sym}</div>` : ''}
+      <div class="card-center">${centerMarkup}</div>
+      ${!isCompact ? `
+        <div class="corner-br" style="color:${color}">
+          <span style="font-size:${cornerSize};letter-spacing:-0.04em;">${rank}</span>
+          <span style="font-size:${cornerSuitSize};">${sym}</span>
+        </div>` : ''}
+    </div>`;
+}
+
+// -------------------- WEB AUDIO SYNTH --------------------
+
+let audioCtx = null;
+function playFeedback(type) {
+  nativeHaptic(type);
+  if (prefs.muted) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const now = audioCtx.currentTime;
+    if (type === 'card') {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(240, now); o.frequency.exponentialRampToValueAtTime(110, now + 0.05);
+      g.gain.setValueAtTime(0.08, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+      o.connect(g); g.connect(audioCtx.destination); o.start(now); o.stop(now + 0.06);
+    } else if (type === 'flip') {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(340, now); o.frequency.exponentialRampToValueAtTime(520, now + 0.045);
+      g.gain.setValueAtTime(0.05, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+      o.connect(g); g.connect(audioCtx.destination); o.start(now); o.stop(now + 0.055);
+    } else if (type === 'foundation') {
+      [523.25, 659.25].forEach((f, i) => {
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = 'sine'; o.frequency.setValueAtTime(f, now + i * 0.055);
+        g.gain.setValueAtTime(0.07, now + i * 0.055); g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.055 + 0.14);
+        o.connect(g); g.connect(audioCtx.destination); o.start(now + i * 0.055); o.stop(now + i * 0.055 + 0.15);
+      });
+    } else if (type === 'win') {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = 'triangle'; o.frequency.setValueAtTime(f, now + i * 0.09);
+        g.gain.setValueAtTime(0.09, now + i * 0.09); g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.35);
+        o.connect(g); g.connect(audioCtx.destination); o.start(now + i * 0.09); o.stop(now + i * 0.09 + 0.36);
+      });
+    }
+  } catch (_) {}
+}
+
+// -------------------- STATE & GAME ENGINE --------------------
+
+let prefs = {
+  mode: 'klondike1',
+  cardBack: 'flag_morocco',
+  faceStyle: 'heritage',
+  tableTheme: 'table-emerald',
+  fourColor: false,
+  oneClickMove: true,
+  haptics: true,
+  muted: false,
+  stats: {}
+};
+
+function loadPrefs() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      prefs = { ...prefs, ...JSON.parse(raw) };
+      if (!ALL_BACK_THEMES.some(t => t.id === prefs.cardBack)) prefs.cardBack = 'flag_morocco';
+      if (!MODE_INFO[prefs.mode]) prefs.mode = 'klondike1';
+    }
+  } catch (_) {}
+}
+function savePrefs() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs)); } catch (_) {} }
+
+let state = null, undoStack = [], selectedSource = null, activeHint = null;
+let timerInterval = null, elapsedSeconds = 0, autoCompleting = false;
+let currentCardWidth = 52, currentCardHeight = 74, winAnimFrame = null;
+
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+function createStandardDeck() {
+  const deck = []; let id = 1;
+  for (const s of ['S', 'H', 'D', 'C']) for (let r = 1; r <= 13; r++) deck.push({ id: id++, suit: s, rank: r, faceUp: false });
+  return shuffle(deck);
+}
+function createSpiderDeck(twoSuits) {
+  const suits = twoSuits ? ['S', 'H'] : ['S'], copies = twoSuits ? 4 : 8, deck = []; let id = 1;
+  for (let c = 0; c < copies; c++) for (const s of suits) for (let r = 1; r <= 13; r++) deck.push({ id: id++, suit: s, rank: r, faceUp: false });
+  return shuffle(deck);
+}
+
+function startNewGame(modeOverride) {
+  if (modeOverride) { prefs.mode = modeOverride; savePrefs(); }
+  const mode = prefs.mode;
+  document.getElementById('mode-select').value = mode;
+  stopWinCelebration(); closeWinModal();
+  autoCompleting = false; selectedSource = null; activeHint = null; undoStack = []; elapsedSeconds = 0;
+
+  if (timerInterval) clearInterval(timerInterval);
+  timerInterval = setInterval(() => { if (state && !state.won) { elapsedSeconds++; updateStatsUI(); } }, 1000);
+
+  if (mode === 'klondike1' || mode === 'klondike3') {
+    const deck = createStandardDeck(), tableau = Array.from({ length: 7 }, () => []);
+    for (let col = 0; col < 7; col++) for (let row = 0; row <= col; row++) { const c = deck.pop(); c.faceUp = (row === col); tableau[col].push(c); }
+    state = { mode, stock: deck, waste: [], foundations: [[], [], [], []], freeCells: [], completedRuns: [], tableau, score: 0, moves: 0, won: false };
+  } else if (mode === 'freecell') {
+    const deck = createStandardDeck(), tableau = Array.from({ length: 8 }, () => []); let col = 0;
+    while (deck.length) { const c = deck.pop(); c.faceUp = true; tableau[col].push(c); col = (col + 1) % 8; }
+    state = { mode, stock: [], waste: [], foundations: [[], [], [], []], freeCells: [null, null, null, null], completedRuns: [], tableau, score: 0, moves: 0, won: false };
+  } else {
+    const deck = createSpiderDeck(mode === 'spider2'), tableau = Array.from({ length: 10 }, () => []);
+    for (let col = 0; col < 10; col++) { const cnt = col < 4 ? 6 : 5; for (let i = 0; i < cnt; i++) { const c = deck.pop(); c.faceUp = (i === cnt - 1); tableau[col].push(c); } }
+    state = { mode, stock: deck, waste: [], foundations: [], freeCells: [], completedRuns: [], tableau, score: 500, moves: 0, won: false };
+  }
+  playFeedback('flip');
+  computeCardSizing();
+  renderBoard();
+  updateStatsUI();
+}
+
+function pushUndo() { undoStack.push(JSON.parse(JSON.stringify(state))); if (undoStack.length > 150) undoStack.shift(); }
+function undoMove() {
+  if (!undoStack.length || autoCompleting) return;
+  state = undoStack.pop(); selectedSource = null; activeHint = null;
+  playFeedback('card'); renderBoard(); updateStatsUI();
+}
+
+function isKlondike() { return state.mode === 'klondike1' || state.mode === 'klondike3'; }
+function isFreeCell() { return state.mode === 'freecell'; }
+function isSpider()   { return state.mode === 'spider1' || state.mode === 'spider2'; }
+
+function canPickStack(zone, pileIdx, cardIdx) {
+  if (zone === 'waste') return state.waste.length > 0 && cardIdx === state.waste.length - 1;
+  if (zone === 'freecell') return state.freeCells[pileIdx] !== null;
+  if (zone === 'foundation') return isKlondike() && state.foundations[pileIdx].length > 0 && cardIdx === state.foundations[pileIdx].length - 1;
+  if (zone === 'tableau') {
+    const col = state.tableau[pileIdx];
+    if (!col || cardIdx < 0 || cardIdx >= col.length || !col[cardIdx].faceUp) return false;
+    if (cardIdx === col.length - 1) return true;
+    for (let i = cardIdx; i < col.length - 1; i++) {
+      if (isSpider()) {
+        if (col[i].suit !== col[i + 1].suit || col[i].rank !== col[i + 1].rank + 1) return false;
+      } else {
+        if (col[i].rank !== col[i + 1].rank + 1 || getCardColorGroup(col[i].suit) === getCardColorGroup(col[i + 1].suit)) return false;
+      }
+    }
+    return true;
+  }
+  return false;
+}
+
+function getSourceCards(src) {
+  if (src.zone === 'waste') return [state.waste[state.waste.length - 1]];
+  if (src.zone === 'freecell') return [state.freeCells[src.pileIdx]];
+  if (src.zone === 'foundation') return [state.foundations[src.pileIdx][state.foundations[src.pileIdx].length - 1]];
+  if (src.zone === 'tableau') return state.tableau[src.pileIdx].slice(src.cardIdx);
+  return [];
+}
+
+function getFreeCellMaxMove(dstColIdx) {
+  const emptyFree = state.freeCells.filter(c => c === null).length;
+  const emptyCols = state.tableau.filter((col, idx) => col.length === 0 && idx !== dstColIdx).length;
+  return (1 + emptyFree) * Math.pow(2, emptyCols);
+}
+
+function canMoveTo(src, dstZone, dstPileIdx) {
+  if (!src || (src.zone === dstZone && src.pileIdx === dstPileIdx)) return false;
+  const cards = getSourceCards(src);
+  if (!cards.length || !cards[0]) return false;
+  const lead = cards[0];
+
+  if (dstZone === 'foundation') {
+    if (isSpider() || cards.length !== 1) return false;
+    const f = state.foundations[dstPileIdx];
+    if (!f.length) return lead.rank === 1;
+    const top = f[f.length - 1];
+    return top.suit === lead.suit && lead.rank === top.rank + 1;
+  }
+  if (dstZone === 'freecell') return isFreeCell() && cards.length === 1 && state.freeCells[dstPileIdx] === null;
+  if (dstZone === 'tableau') {
+    const col = state.tableau[dstPileIdx];
+    if (isKlondike()) {
+      if (!col.length) return lead.rank === 13;
+      const top = col[col.length - 1];
+      return top.faceUp && top.rank === lead.rank + 1 && getCardColorGroup(top.suit) !== getCardColorGroup(lead.suit);
+    }
+    if (isFreeCell()) {
+      if (cards.length > getFreeCellMaxMove(dstPileIdx)) return false;
+      if (!col.length) return true;
+      const top = col[col.length - 1];
+      return top.rank === lead.rank + 1 && getCardColorGroup(top.suit) !== getCardColorGroup(lead.suit);
+    }
+    if (isSpider()) {
+      if (!col.length) return true;
+      const top = col[col.length - 1];
+      return top.faceUp && top.rank === lead.rank + 1;
+    }
+  }
+  return false;
+}
+
+function executeMove(src, dstZone, dstPileIdx, skipUndo = false) {
+  if (!canMoveTo(src, dstZone, dstPileIdx)) return false;
+  if (!skipUndo) pushUndo();
+
+  let moving = [];
+  if (src.zone === 'waste') moving = [state.waste.pop()];
+  else if (src.zone === 'freecell') { moving = [state.freeCells[src.pileIdx]]; state.freeCells[src.pileIdx] = null; }
+  else if (src.zone === 'foundation') moving = [state.foundations[src.pileIdx].pop()];
+  else if (src.zone === 'tableau') moving = state.tableau[src.pileIdx].splice(src.cardIdx);
+
+  if (dstZone === 'foundation') { state.foundations[dstPileIdx].push(moving[0]); state.score += 10; playFeedback('foundation'); }
+  else if (dstZone === 'freecell') { state.freeCells[dstPileIdx] = moving[0]; playFeedback('card'); }
+  else if (dstZone === 'tableau') {
+    state.tableau[dstPileIdx].push(...moving);
+    if (isKlondike() && src.zone === 'waste') state.score += 5;
+    if (isKlondike() && src.zone === 'foundation') state.score = Math.max(0, state.score - 15);
+    if (isSpider()) state.score = Math.max(0, state.score - 1);
+    playFeedback('card');
+  }
+
+  if (src.zone === 'tableau') {
+    const srcCol = state.tableau[src.pileIdx];
+    if (srcCol.length && !srcCol[srcCol.length - 1].faceUp) {
+      srcCol[srcCol.length - 1].faceUp = true;
+      if (isKlondike()) state.score += 5;
+      playFeedback('flip');
+    }
+  }
+
+  state.moves++; selectedSource = null; activeHint = null;
+  if (isSpider()) checkSpiderCompletedRuns();
+  checkWinCondition();
+  renderBoard();
+  updateStatsUI();
+  return true;
+}
+
+function checkSpiderCompletedRuns() {
+  let cleared = false;
+  for (let c = 0; c < state.tableau.length; c++) {
+    const col = state.tableau[c];
+    if (col.length < 13) continue;
+    const start = col.length - 13, suit = col[start].suit;
+    let ok = true;
+    for (let i = 0; i < 13; i++) {
+      const card = col[start + i];
+      if (!card.faceUp || card.suit !== suit || card.rank !== 13 - i) { ok = false; break; }
+    }
+    if (ok) {
+      col.splice(start, 13);
+      state.completedRuns.push(suit);
+      state.score += 100;
+      if (col.length && !col[col.length - 1].faceUp) col[col.length - 1].faceUp = true;
+      cleared = true;
+    }
+  }
+  if (cleared) { playFeedback('foundation'); showToast('Complete King-to-Ace Run! +100'); }
+}
+
+function handleStockClick() {
+  if (autoCompleting || state.won) return;
+  selectedSource = null; activeHint = null;
+  if (isKlondike()) {
+    if (!state.stock.length && !state.waste.length) return;
+    pushUndo();
+    if (state.stock.length) {
+      const n = state.mode === 'klondike3' ? 3 : 1;
+      for (let i = 0; i < n && state.stock.length; i++) { const c = state.stock.pop(); c.faceUp = true; state.waste.push(c); }
+      playFeedback('flip');
+    } else {
+      while (state.waste.length) { const c = state.waste.pop(); c.faceUp = false; state.stock.push(c); }
+      if (state.mode === 'klondike1') state.score = Math.max(0, state.score - 20);
+      playFeedback('card');
+    }
+    state.moves++; renderBoard(); updateStatsUI();
+  } else if (isSpider()) {
+    if (!state.stock.length) return;
+    const total = state.tableau.reduce((a, col) => a + col.length, 0);
+    if (state.tableau.some(col => !col.length) && total >= 10) {
+      showToast('Fill every empty column before dealing.');
+      return;
+    }
+    pushUndo();
+    for (let c = 0; c < 10 && state.stock.length; c++) { const card = state.stock.pop(); card.faceUp = true; state.tableau[c].push(card); }
+    state.moves++; playFeedback('flip');
+    checkSpiderCompletedRuns(); checkWinCondition(); renderBoard(); updateStatsUI();
+  }
+}
+
+function trySmartMove(src) {
+  if (!canPickStack(src.zone, src.pileIdx, src.cardIdx)) return false;
+  const cards = getSourceCards(src);
+  if (!isSpider() && cards.length === 1 && src.zone !== 'foundation') {
+    for (let f = 0; f < 4; f++) if (canMoveTo(src, 'foundation', f)) return executeMove(src, 'foundation', f);
+  }
+  let bestCol = -1, bestScore = -1;
+  for (let c = 0; c < state.tableau.length; c++) {
+    if (src.zone === 'tableau' && src.pileIdx === c) continue;
+    if (!canMoveTo(src, 'tableau', c)) continue;
+    const col = state.tableau[c];
+    let p = col.length ? 10 : 2;
+    if (isSpider() && col.length && col[col.length - 1].suit === cards[0].suit) p = 25;
+    if (src.zone === 'tableau' && src.cardIdx === 0 && !col.length) p = 0;
+    if (p > bestScore) { bestScore = p; bestCol = c; }
+  }
+  if (bestCol !== -1 && bestScore > 0) return executeMove(src, 'tableau', bestCol);
+  if (isFreeCell() && cards.length === 1 && src.zone !== 'freecell') {
+    for (let fc = 0; fc < 4; fc++) if (state.freeCells[fc] === null) return executeMove(src, 'freecell', fc);
+  }
+  return false;
+}
+
+function canAutoComplete() {
+  if (!state || state.won || autoCompleting) return false;
+  if (isKlondike()) return !state.stock.length && !state.waste.length && state.tableau.every(col => col.every(c => c.faceUp));
+  if (isFreeCell()) return state.tableau.every(col => { for (let i = 0; i < col.length - 1; i++) if (col[i].rank < col[i + 1].rank) return false; return true; });
+  return false;
+}
+
+function runAutoComplete() {
+  if (!canAutoComplete()) return;
+  autoCompleting = true;
+  document.getElementById('autocomplete-bar').classList.add('hidden');
+  (function step() {
+    if (!state || state.won) { autoCompleting = false; return; }
+    let candidates = [], moved = false;
+    if (isFreeCell()) state.freeCells.forEach((c, i) => { if (c) candidates.push({ zone: 'freecell', pileIdx: i, cardIdx: 0, card: c }); });
+    state.tableau.forEach((col, i) => { if (col.length) candidates.push({ zone: 'tableau', pileIdx: i, cardIdx: col.length - 1, card: col[col.length - 1] }); });
+    candidates.sort((a, b) => a.card.rank - b.card.rank);
+    for (const cand of candidates) {
+      for (let f = 0; f < 4; f++) if (canMoveTo(cand, 'foundation', f)) { executeMove(cand, 'foundation', f, true); moved = true; break; }
+      if (moved) break;
+    }
+    if (moved && !state.won) setTimeout(step, 85); else { autoCompleting = false; renderBoard(); }
+  })();
+}
+
+function checkWinCondition() {
+  const won = isSpider() ? state.completedRuns.length === 8 : state.foundations.reduce((a, f) => a + f.length, 0) === 52;
+  if (won && !state.won) {
+    state.won = true; autoCompleting = false;
+    const m = state.mode;
+    if (!prefs.stats[m]) prefs.stats[m] = { wins: 0, bestScore: 0, bestTime: null };
+    prefs.stats[m].wins++;
+    if (state.score > prefs.stats[m].bestScore) prefs.stats[m].bestScore = state.score;
+    if (prefs.stats[m].bestTime === null || elapsedSeconds < prefs.stats[m].bestTime) prefs.stats[m].bestTime = elapsedSeconds;
+    savePrefs();
+    playFeedback('win');
+    setTimeout(() => { startWinCelebration(); openWinModal(); }, 250);
+  }
+}
+
+function findHint() {
+  if (!state || state.won) return null;
+  if (!isSpider()) {
+    if (isKlondike() && state.waste.length) {
+      const s = { zone: 'waste', pileIdx: 0, cardIdx: state.waste.length - 1 };
+      for (let f = 0; f < 4; f++) if (canMoveTo(s, 'foundation', f)) return { from: s, to: { zone: 'foundation', pileIdx: f } };
+    }
+    if (isFreeCell()) {
+      for (let fc = 0; fc < 4; fc++) if (state.freeCells[fc]) {
+        const s = { zone: 'freecell', pileIdx: fc, cardIdx: 0 };
+        for (let f = 0; f < 4; f++) if (canMoveTo(s, 'foundation', f)) return { from: s, to: { zone: 'foundation', pileIdx: f } };
+      }
+    }
+    for (let c = 0; c < state.tableau.length; c++) {
+      const col = state.tableau[c]; if (!col.length) continue;
+      const s = { zone: 'tableau', pileIdx: c, cardIdx: col.length - 1 };
+      for (let f = 0; f < 4; f++) if (canMoveTo(s, 'foundation', f)) return { from: s, to: { zone: 'foundation', pileIdx: f } };
+    }
+  }
+  for (let c = 0; c < state.tableau.length; c++) {
+    const col = state.tableau[c];
+    for (let i = 0; i < col.length; i++) {
+      if (!canPickStack('tableau', c, i)) continue;
+      const s = { zone: 'tableau', pileIdx: c, cardIdx: i };
+      const reveals = i > 0 && !col[i - 1].faceUp;
+      for (let d = 0; d < state.tableau.length; d++) {
+        if (d === c || !canMoveTo(s, 'tableau', d)) continue;
+        const dc = state.tableau[d];
+        if (i === 0 && !dc.length) continue;
+        if (!isSpider() && i > 0 && col[i - 1].faceUp && dc.length && col[i - 1].rank === dc[dc.length - 1].rank) continue;
+        if (reveals || (isSpider() && dc.length && dc[dc.length - 1].suit === col[i].suit) || (i === 0 && dc.length)) {
+          return { from: s, to: { zone: 'tableau', pileIdx: d } };
+        }
+      }
+    }
+  }
+  if (isKlondike() && state.waste.length) {
+    const s = { zone: 'waste', pileIdx: 0, cardIdx: state.waste.length - 1 };
+    for (let d = 0; d < state.tableau.length; d++) if (canMoveTo(s, 'tableau', d)) return { from: s, to: { zone: 'tableau', pileIdx: d } };
+  }
+  if (isFreeCell()) {
+    for (let fc = 0; fc < 4; fc++) if (state.freeCells[fc]) {
+      const s = { zone: 'freecell', pileIdx: fc, cardIdx: 0 };
+      for (let d = 0; d < state.tableau.length; d++) if (canMoveTo(s, 'tableau', d)) return { from: s, to: { zone: 'tableau', pileIdx: d } };
+    }
+  }
+  if ((isKlondike() && (state.stock.length || state.waste.length)) || (isSpider() && state.stock.length)) {
+    return { from: { zone: 'stock', pileIdx: 0, cardIdx: 0 }, to: { zone: 'stock', pileIdx: 0 } };
+  }
+  return null;
+}
+
+function showHint() {
+  const h = findHint();
+  if (!h) { showToast('No moves found — try Undo or Deal'); return; }
+  activeHint = h; selectedSource = null; playFeedback('flip'); renderBoard();
+  setTimeout(() => { if (activeHint === h) { activeHint = null; renderBoard(); } }, 2400);
+}
+
+// -------------------- SIZING & RENDERING --------------------
+
+function computeCardSizing() {
+  const wrap = document.getElementById('board-wrap');
+  const cols = MODE_INFO[state ? state.mode : prefs.mode].cols;
+  const availW = Math.max(300, (wrap ? wrap.clientWidth : window.innerWidth) - 16);
+  const gap = window.innerWidth < 500 ? (cols >= 10 ? 3 : 5) : (cols >= 10 ? 7 : 10);
+  const maxW = cols >= 10 ? 88 : cols === 8 ? 98 : 106;
+  const w = Math.max(29, Math.min(maxW, Math.floor((availW - gap * (cols - 1)) / cols)));
+  const h = Math.round(w * 1.42);
+  const r = w < 46 ? 5 : w < 70 ? 6 : 8;
+  currentCardWidth = w; currentCardHeight = h;
+  document.documentElement.style.setProperty('--card-w', w + 'px');
+  document.documentElement.style.setProperty('--card-h', h + 'px');
+  document.documentElement.style.setProperty('--card-r', r + 'px');
+  document.documentElement.style.setProperty('--col-gap', gap + 'px');
+}
+
+function createCardElement(card, zone, pileIdx, cardIdx, topPx, leftPx, isInteractive) {
+  const el = document.createElement('div');
+  el.className = 'card ' + (card.faceUp ? 'face-up' : 'face-down');
+  el.style.top = topPx + 'px'; el.style.left = leftPx + 'px';
+  el.dataset.zone = zone; el.dataset.pileIdx = pileIdx; el.dataset.cardIdx = cardIdx;
+  el.innerHTML = card.faceUp ? renderCardFaceHTML(card) : renderCardBackSVG(prefs.cardBack);
+
+  if (selectedSource && selectedSource.zone === zone && selectedSource.pileIdx === pileIdx && cardIdx >= selectedSource.cardIdx) el.classList.add('selected');
+  if (activeHint && activeHint.from.zone === zone && activeHint.from.pileIdx === pileIdx && cardIdx >= activeHint.from.cardIdx) el.classList.add('hint-source');
+  if (activeHint && activeHint.to.zone === zone && activeHint.to.pileIdx === pileIdx && zone === 'tableau' && cardIdx === state.tableau[pileIdx].length - 1) el.classList.add('drop-hover-card');
+
+  if (isInteractive && card.faceUp) el.addEventListener('pointerdown', (e) => onCardPointerDown(e, zone, pileIdx, cardIdx));
+  return el;
+}
+
+function renderBoard() {
+  if (!state) return;
+  const topRow = document.getElementById('top-row');
+  const tableauRow = document.getElementById('tableau-row');
+  topRow.innerHTML = ''; tableauRow.innerHTML = '';
+
+  if (isKlondike()) {
+    const leftGroup = document.createElement('div'); leftGroup.className = 'pile-group';
+    const stockSlot = document.createElement('div'); stockSlot.className = 'pile-slot';
+    if (activeHint && activeHint.from.zone === 'stock') stockSlot.classList.add('hint-target');
+    stockSlot.onclick = handleStockClick;
+    if (state.stock.length) {
+      const topBack = document.createElement('div'); topBack.className = 'card face-down'; topBack.style.top = '0'; topBack.style.left = '0';
+      topBack.innerHTML = renderCardBackSVG(prefs.cardBack) + `<div class="stock-badge">${state.stock.length}</div>`;
+      stockSlot.appendChild(topBack);
+    } else {
+      stockSlot.innerHTML = `<svg width="22" height="22" style="color:rgba(255,255,255,0.4)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>`;
+    }
+    leftGroup.appendChild(stockSlot);
+
+    const wasteSlot = document.createElement('div'); wasteSlot.className = 'pile-slot transparent-slot';
+    const fanCount = state.mode === 'klondike3' ? Math.min(3, state.waste.length) : Math.min(1, state.waste.length);
+    const startIdx = state.waste.length - fanCount;
+    const fanOff = Math.max(11, Math.round(currentCardWidth * 0.24));
+    for (let i = 0; i < fanCount; i++) {
+      const idx = startIdx + i;
+      wasteSlot.appendChild(createCardElement(state.waste[idx], 'waste', 0, idx, 0, i * fanOff, idx === state.waste.length - 1));
+    }
+    leftGroup.appendChild(wasteSlot);
+    topRow.appendChild(leftGroup);
+
+    const rightGroup = document.createElement('div'); rightGroup.className = 'pile-group';
+    const suitHints = ['♠', '♥', '♦', '♣'];
+    for (let f = 0; f < 4; f++) {
+      const fSlot = document.createElement('div'); fSlot.className = 'pile-slot';
+      fSlot.dataset.dropZone = 'foundation'; fSlot.dataset.dropIdx = f;
+      if (activeHint && activeHint.to.zone === 'foundation' && activeHint.to.pileIdx === f) fSlot.classList.add('hint-target');
+      fSlot.addEventListener('click', () => onDestinationSlotClick('foundation', f));
+      const pile = state.foundations[f];
+      if (!pile.length) fSlot.innerHTML = `<span style="color:rgba(255,255,255,0.26);font-size:${Math.round(currentCardWidth * 0.4)}px">${suitHints[f]}</span>`;
+      else fSlot.appendChild(createCardElement(pile[pile.length - 1], 'foundation', f, pile.length - 1, 0, 0, true));
+      rightGroup.appendChild(fSlot);
+    }
+    topRow.appendChild(rightGroup);
+  } else if (isFreeCell()) {
+    const leftGroup = document.createElement('div'); leftGroup.className = 'pile-group';
+    for (let fc = 0; fc < 4; fc++) {
+      const fcSlot = document.createElement('div'); fcSlot.className = 'pile-slot';
+      fcSlot.dataset.dropZone = 'freecell'; fcSlot.dataset.dropIdx = fc;
+      if (activeHint && activeHint.to.zone === 'freecell' && activeHint.to.pileIdx === fc) fcSlot.classList.add('hint-target');
+      fcSlot.addEventListener('click', () => onDestinationSlotClick('freecell', fc));
+      const card = state.freeCells[fc];
+      if (!card) fcSlot.innerHTML = `<span style="font-size:9px;font-weight:700;color:rgba(255,255,255,0.3);text-transform:uppercase;">Free</span>`;
+      else fcSlot.appendChild(createCardElement(card, 'freecell', fc, 0, 0, 0, true));
+      leftGroup.appendChild(fcSlot);
+    }
+    topRow.appendChild(leftGroup);
+
+    const rightGroup = document.createElement('div'); rightGroup.className = 'pile-group';
+    const suitHints = ['♠', '♥', '♦', '♣'];
+    for (let f = 0; f < 4; f++) {
+      const fSlot = document.createElement('div'); fSlot.className = 'pile-slot';
+      fSlot.dataset.dropZone = 'foundation'; fSlot.dataset.dropIdx = f;
+      if (activeHint && activeHint.to.zone === 'foundation' && activeHint.to.pileIdx === f) fSlot.classList.add('hint-target');
+      fSlot.addEventListener('click', () => onDestinationSlotClick('foundation', f));
+      const pile = state.foundations[f];
+      if (!pile.length) fSlot.innerHTML = `<span style="color:rgba(255,255,255,0.26);font-size:${Math.round(currentCardWidth * 0.4)}px">${suitHints[f]}</span>`;
+      else fSlot.appendChild(createCardElement(pile[pile.length - 1], 'foundation', f, pile.length - 1, 0, 0, false));
+      rightGroup.appendChild(fSlot);
+    }
+    topRow.appendChild(rightGroup);
+  } else {
+    const stockSlot = document.createElement('div'); stockSlot.className = 'pile-slot';
+    if (activeHint && activeHint.from.zone === 'stock') stockSlot.classList.add('hint-target');
+    stockSlot.onclick = handleStockClick;
+    const deals = Math.ceil(state.stock.length / 10);
+    if (deals > 0) {
+      const topBack = document.createElement('div'); topBack.className = 'card face-down'; topBack.style.top = '0'; topBack.style.left = '0';
+      topBack.innerHTML = renderCardBackSVG(prefs.cardBack) + `<div class="stock-badge">${deals}×10</div>`;
+      stockSlot.appendChild(topBack);
+    } else {
+      stockSlot.innerHTML = `<span style="font-size:9px;color:rgba(255,255,255,0.3);">0</span>`;
+    }
+    topRow.appendChild(stockSlot);
+
+    const runs = document.createElement('div'); runs.className = 'spider-runs';
+    for (let i = 0; i < 8; i++) {
+      const s = document.createElement('div'); s.className = 'spider-slot';
+      if (state.completedRuns[i]) {
+        const suit = state.completedRuns[i];
+        s.style.background = '#faf8f4'; s.style.borderStyle = 'solid'; s.style.borderColor = '#e4c278';
+        s.innerHTML = `<div style="display:flex;flex-direction:column;align-items:center;line-height:1;color:${getSuitColor(suit)}"><span style="font-size:10px;font-weight:800;">K</span><span style="font-size:12px;">${SUIT_SYMBOLS[suit]}</span></div>`;
+      } else {
+        s.innerHTML = `<span style="font-size:10px;color:rgba(255,255,255,0.22);">K</span>`;
+      }
+      runs.appendChild(s);
+    }
+    topRow.appendChild(runs);
+  }
+
+  // Tableau Columns
+  const boardH = document.getElementById('tableau-row').clientHeight || 380;
+  const maxStackH = Math.max(140, boardH - currentCardHeight - 10);
+
+  for (let c = 0; c < state.tableau.length; c++) {
+    const col = state.tableau[c];
+    const colEl = document.createElement('div'); colEl.className = 'tableau-col';
+    colEl.dataset.dropZone = 'tableau'; colEl.dataset.dropIdx = c;
+
+    const baseSlot = document.createElement('div'); baseSlot.className = 'pile-slot';
+    if (activeHint && activeHint.to.zone === 'tableau' && activeHint.to.pileIdx === c && !col.length) baseSlot.classList.add('hint-target');
+    if (isKlondike()) baseSlot.innerHTML = `<span style="color:rgba(255,255,255,0.22);font-weight:700;">K</span>`;
+    baseSlot.addEventListener('click', () => onDestinationSlotClick('tableau', c));
+    colEl.appendChild(baseSlot);
+
+    const downCount = col.filter(x => !x.faceUp).length;
+    const upCount = Math.max(0, col.length - downCount - 1);
+    let downGap = Math.max(6, Math.round(currentCardHeight * 0.11));
+    let upGap = Math.max(16, Math.round(currentCardHeight * 0.25));
+    const needed = downCount * downGap + upCount * upGap;
+    if (needed > maxStackH && needed > 0) {
+      const scale = maxStackH / needed;
+      downGap = Math.max(4, Math.floor(downGap * scale));
+      upGap = Math.max(12, Math.floor(upGap * scale));
+    }
+
+    let y = 0;
+    for (let i = 0; i < col.length; i++) {
+      const card = col[i];
+      const interactive = canPickStack('tableau', c, i);
+      const cardEl = createCardElement(card, 'tableau', c, i, y, 0, interactive);
+      if (!interactive && card.faceUp) cardEl.addEventListener('click', () => onDestinationSlotClick('tableau', c));
+      colEl.appendChild(cardEl);
+      y += card.faceUp ? upGap : downGap;
+    }
+    tableauRow.appendChild(colEl);
+  }
+
+  document.getElementById('autocomplete-bar').classList.toggle('hidden', !canAutoComplete());
+}
+
+// -------------------- POINTER DRAG & TAP --------------------
+
+let dragState = null, lastClickInfo = { time: 0, key: '' };
+
+function onDestinationSlotClick(dstZone, dstPileIdx) {
+  if (!selectedSource) return;
+  if (executeMove(selectedSource, dstZone, dstPileIdx)) return;
+  selectedSource = null; renderBoard();
+}
+
+function onCardPointerDown(e, zone, pileIdx, cardIdx) {
+  if (e.button !== 0 || autoCompleting || state.won) return;
+  if (!canPickStack(zone, pileIdx, cardIdx)) {
+    if (selectedSource && zone === 'tableau') onDestinationSlotClick('tableau', pileIdx);
+    return;
+  }
+  e.preventDefault(); e.stopPropagation();
+
+  if (selectedSource && !(selectedSource.zone === zone && selectedSource.pileIdx === pileIdx)) {
+    if (zone === 'tableau' && canMoveTo(selectedSource, 'tableau', pileIdx)) { executeMove(selectedSource, 'tableau', pileIdx); return; }
+    if (zone === 'foundation' && canMoveTo(selectedSource, 'foundation', pileIdx)) { executeMove(selectedSource, 'foundation', pileIdx); return; }
+  }
+
+  const cardEl = e.currentTarget, rect = cardEl.getBoundingClientRect();
+  const stackCards = getSourceCards({ zone, pileIdx, cardIdx });
+  const hiddenEls = [];
+  if (zone === 'tableau') {
+    cardEl.parentElement.querySelectorAll('.card').forEach(el => { if (parseInt(el.dataset.cardIdx, 10) >= cardIdx) hiddenEls.push(el); });
+  } else hiddenEls.push(cardEl);
+
+  dragState = {
+    src: { zone, pileIdx, cardIdx }, cards: stackCards, hiddenEls,
+    startX: e.clientX, startY: e.clientY, offsetX: e.clientX - rect.left, offsetY: e.clientY - rect.top,
+    started: false, ghostEl: null, hoveredTarget: null
+  };
+  window.addEventListener('pointermove', onPointerMove);
+  window.addEventListener('pointerup', onPointerUp);
+  window.addEventListener('pointercancel', onPointerUp);
+}
+
+function startVisualDrag() {
+  if (!dragState || dragState.started) return;
+  dragState.started = true; selectedSource = null;
+  dragState.hiddenEls.forEach(el => el.classList.add('dragging-hidden'));
+  const dragLayer = document.getElementById('drag-layer');
+  const stackEl = document.createElement('div'); stackEl.className = 'drag-stack';
+  const gap = Math.max(16, Math.round(currentCardHeight * 0.24));
+  dragState.cards.forEach((card, i) => {
+    const cEl = document.createElement('div'); cEl.className = 'card face-up';
+    cEl.style.top = (i * gap) + 'px'; cEl.style.left = '0px'; cEl.innerHTML = renderCardFaceHTML(card);
+    stackEl.appendChild(cEl);
+  });
+  dragLayer.innerHTML = ''; dragLayer.appendChild(stackEl);
+  dragState.ghostEl = stackEl;
+}
+
+function findBestDropTarget(x, y) {
+  if (!dragState) return null;
+  const cr = { left: x - dragState.offsetX, top: y - dragState.offsetY, right: x - dragState.offsetX + currentCardWidth, bottom: y - dragState.offsetY + currentCardHeight };
+  let best = null, bestArea = 0;
+  document.querySelectorAll('[data-drop-zone]').forEach(el => {
+    const zone = el.dataset.dropZone, idx = parseInt(el.dataset.dropIdx, 10);
+    if (!canMoveTo(dragState.src, zone, idx)) return;
+    const r = el.getBoundingClientRect();
+    const area = Math.max(0, Math.min(cr.right, r.right) - Math.max(cr.left, r.left)) * Math.max(0, Math.min(cr.bottom, r.bottom) - Math.max(cr.top, r.top));
+    if (area > bestArea) { bestArea = area; best = { zone, idx, el }; }
+  });
+  return best;
+}
+
+function clearDropHighlights() { document.querySelectorAll('.drop-hover, .drop-hover-card').forEach(el => el.classList.remove('drop-hover', 'drop-hover-card')); }
+
+function onPointerMove(e) {
+  if (!dragState) return;
+  if (!dragState.started && Math.hypot(e.clientX - dragState.startX, e.clientY - dragState.startY) > 6) startVisualDrag();
+  if (!dragState.started) return;
+  dragState.ghostEl.style.transform = `translate3d(${e.clientX - dragState.offsetX}px, ${e.clientY - dragState.offsetY}px, 0) rotate(1.2deg)`;
+  clearDropHighlights();
+  const target = findBestDropTarget(e.clientX, e.clientY);
+  dragState.hoveredTarget = target;
+  if (target) {
+    if (target.zone === 'tableau' && state.tableau[target.idx].length) {
+      const cards = target.el.querySelectorAll('.card');
+      if (cards.length) cards[cards.length - 1].classList.add('drop-hover-card');
+    } else {
+      const slot = target.el.classList.contains('pile-slot') ? target.el : target.el.querySelector('.pile-slot');
+      if (slot) slot.classList.add('drop-hover');
+    }
+  }
+}
+
+function onPointerUp() {
+  window.removeEventListener('pointermove', onPointerMove);
+  window.removeEventListener('pointerup', onPointerUp);
+  window.removeEventListener('pointercancel', onPointerUp);
+  if (!dragState) return;
+  const ds = dragState; dragState = null;
+  clearDropHighlights(); document.getElementById('drag-layer').innerHTML = '';
+
+  if (ds.started) {
+    if (ds.hoveredTarget && executeMove(ds.src, ds.hoveredTarget.zone, ds.hoveredTarget.idx)) return;
+    ds.hiddenEls.forEach(el => el.classList.remove('dragging-hidden'));
+    renderBoard(); return;
+  }
+
+  const key = `${ds.src.zone}-${ds.src.pileIdx}-${ds.src.cardIdx}`, now = Date.now();
+  const isDouble = (now - lastClickInfo.time < 340) && lastClickInfo.key === key;
+  lastClickInfo = { time: now, key };
+
+  if (isDouble || prefs.oneClickMove) { if (trySmartMove(ds.src)) return; }
+  if (selectedSource && selectedSource.zone === ds.src.zone && selectedSource.pileIdx === ds.src.pileIdx && selectedSource.cardIdx === ds.src.cardIdx) selectedSource = null;
+  else selectedSource = ds.src;
+  renderBoard();
+}
+
+// -------------------- CHROME & MODALS --------------------
+
+function formatTime(sec) { const m = Math.floor(sec / 60), s = sec % 60; return `${m}:${s < 10 ? '0' : ''}${s}`; }
+function updateStatsUI() {
+  if (!state) return;
+  document.getElementById('stat-score').textContent = state.score;
+  document.getElementById('stat-moves').textContent = state.moves;
+  document.getElementById('stat-time').textContent = formatTime(elapsedSeconds);
+  document.getElementById('btn-undo').disabled = undoStack.length === 0;
+}
+
+let toastTimer = null;
+function showToast(msg) {
+  const el = document.getElementById('toast'); el.textContent = msg; el.style.opacity = '1';
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.style.opacity = '0'; }, 2300);
+}
+
+function applyThemeChrome() {
+  document.getElementById('header-theme-badge').innerHTML = renderCardBackSVG(prefs.cardBack);
+  const table = document.getElementById('game-table');
+  const stage = document.getElementById('theme-preview-stage');
+  TABLE_THEMES.forEach(t => { table.classList.remove(t.id); if (stage) stage.classList.remove(t.id); });
+  table.classList.add(prefs.tableTheme);
+  if (stage) stage.classList.add(prefs.tableTheme);
+  const tblObj = TABLE_THEMES.find(t => t.id === prefs.tableTheme) || TABLE_THEMES[0];
+  nativeSyncBarColor(tblObj.bar);
+
+  document.getElementById('icon-sound-on').classList.toggle('hidden', prefs.muted);
+  document.getElementById('icon-sound-off').classList.toggle('hidden', !prefs.muted);
+  document.getElementById('sound-label').textContent = prefs.muted ? 'Muted' : 'Sound';
+}
+
+function toggleSound() { prefs.muted = !prefs.muted; savePrefs(); applyThemeChrome(); if (!prefs.muted) playFeedback('flip'); }
+
+let currentThemeTab = 'flags';
+function openThemeModal() {
+  currentThemeTab = prefs.cardBack.startsWith('cult_') ? 'cultures' : prefs.cardBack.startsWith('dish_') ? 'dishes' : 'flags';
+  document.getElementById('theme-modal').classList.remove('hidden');
+  renderThemeStudio();
+}
+function closeThemeModal() { document.getElementById('theme-modal').classList.add('hidden'); }
+function switchThemeTab(tab) { currentThemeTab = tab; renderThemeStudio(); }
+function selectCardBack(id) { prefs.cardBack = id; savePrefs(); applyThemeChrome(); renderBoard(); renderThemeStudio(); playFeedback('flip'); }
+function selectFaceStyle(id) { prefs.faceStyle = id; savePrefs(); renderBoard(); renderThemeStudio(); playFeedback('card'); }
+function selectTableTheme(id) { prefs.tableTheme = id; savePrefs(); applyThemeChrome(); renderThemeStudio(); }
+function toggleFourColor() { prefs.fourColor = !prefs.fourColor; savePrefs(); renderBoard(); renderThemeStudio(); }
+function toggleOneClickMove() { prefs.oneClickMove = !prefs.oneClickMove; savePrefs(); renderThemeStudio(); }
+function toggleHaptics() { prefs.haptics = !prefs.haptics; savePrefs(); renderThemeStudio(); if (prefs.haptics) nativeHaptic('flip'); }
+
+function randomizeTheme() {
+  const rb = ALL_BACK_THEMES[Math.floor(Math.random() * ALL_BACK_THEMES.length)];
+  const rt = TABLE_THEMES[Math.floor(Math.random() * TABLE_THEMES.length)];
+  prefs.cardBack = rb.id; prefs.tableTheme = rt.id;
+  currentThemeTab = rb.id.startsWith('flag_') ? 'flags' : rb.id.startsWith('cult_') ? 'cultures' : 'dishes';
+  savePrefs(); applyThemeChrome(); renderBoard(); renderThemeStudio(); playFeedback('foundation');
+}
+
+function renderThemeStudio() {
+  const themeObj = getActiveBackThemeObj();
+  const faceObj = FACE_STYLES.find(f => f.id === prefs.faceStyle) || FACE_STYLES[0];
+  const cat = themeObj.id.startsWith('flag_') ? 'Country Flag' : themeObj.id.startsWith('cult_') ? 'World Culture' : 'World Dish';
+  document.getElementById('preview-back').innerHTML = renderCardBackSVG(prefs.cardBack);
+  const sw = currentCardWidth; currentCardWidth = 94;
+  document.getElementById('preview-face').innerHTML = renderCardFaceHTML({ suit: 'H', rank: 12, faceUp: true });
+  currentCardWidth = sw;
+  document.getElementById('preview-title').textContent = themeObj.name;
+  document.getElementById('preview-sub').textContent = `${cat} • ${faceObj.name}`;
+
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === currentThemeTab));
+  const container = document.getElementById('theme-tab-content');
+
+  if (currentThemeTab !== 'style') {
+    const list = currentThemeTab === 'flags' ? FLAG_THEMES : currentThemeTab === 'cultures' ? CULTURE_THEMES : DISH_THEMES;
+    container.innerHTML = `<div class="theme-grid">${list.map(item => `
+      <button class="theme-tile ${prefs.cardBack === item.id ? 'active-tile' : ''}" onclick="selectCardBack('${item.id}')">
+        <div class="tile-thumb">${renderCardBackSVG(item.id)}</div>
+        <div class="tile-name">${item.name}</div>
+        <div class="tile-sub">${item.region}</div>
+      </button>`).join('')}</div>`;
+  } else {
+    container.innerHTML = `
+      <h3 class="style-section-title">Card Face Style</h3>
+      <div class="style-grid-2">${FACE_STYLES.map(f => `
+        <button class="style-option ${prefs.faceStyle === f.id ? 'active-tile' : ''}" onclick="selectFaceStyle('${f.id}')">
+          <div style="font-size:12px;font-weight:700;">${f.name}</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:2px;">${f.desc}</div>
+        </button>`).join('')}</div>
+
+      <h3 class="style-section-title">Tabletop Surface</h3>
+      <div class="style-grid-2">${TABLE_THEMES.map(t => `
+        <button class="style-option table-option ${prefs.tableTheme === t.id ? 'active-tile' : ''}" onclick="selectTableTheme('${t.id}')">
+          <span class="swatch-dot" style="background:${t.swatch}"></span>
+          <span style="font-size:12px;font-weight:700;">${t.name}</span>
+        </button>`).join('')}</div>
+
+      <h3 class="style-section-title">Android Gameplay Options</h3>
+      <label class="toggle-row">
+        <div><div style="font-size:12px;font-weight:700;">Single-Tap Smart Move</div><div style="font-size:11px;color:var(--muted);">Tap any card to send it to the best legal pile</div></div>
+        <input type="checkbox" ${prefs.oneClickMove ? 'checked' : ''} onchange="toggleOneClickMove()"/>
+      </label>
+      <label class="toggle-row">
+        <div><div style="font-size:12px;font-weight:700;">4-Color Suit Deck</div><div style="font-size:11px;color:var(--muted);">Black ♠, Red ♥, Blue ♦, Green ♣</div></div>
+        <input type="checkbox" ${prefs.fourColor ? 'checked' : ''} onchange="toggleFourColor()"/>
+      </label>
+      <label class="toggle-row">
+        <div><div style="font-size:12px;font-weight:700;">Haptic Feedback</div><div style="font-size:11px;color:var(--muted);">Tactile vibration on card moves &amp; wins</div></div>
+        <input type="checkbox" ${prefs.haptics ? 'checked' : ''} onchange="toggleHaptics()"/>
+      </label>`;
+  }
+}
+
+function openRulesModal() {
+  const mode = MODE_INFO[state.mode];
+  const rows = Object.entries(MODE_INFO).map(([k, info]) => {
+    const r = prefs.stats[k] || { wins: 0, bestScore: 0, bestTime: null };
+    return `<tr><td>${info.short}</td><td class="num">${r.wins}</td><td class="num">${r.bestScore || '—'}</td><td class="num">${r.bestTime !== null ? formatTime(r.bestTime) : '—'}</td></tr>`;
+  }).join('');
+  document.getElementById('rules-content').innerHTML = `
+    <div class="rules-box">
+      <div style="font-weight:700;color:var(--primary);margin-bottom:4px;">${mode.name}</div>
+      <div style="color:var(--muted);">${mode.rules}</div>
+    </div>
+    <h3 class="style-section-title">Personal Records</h3>
+    <table class="stats-table">
+      <thead><tr><th>Mode</th><th class="num">Wins</th><th class="num">Best Pts</th><th class="num">Best Time</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+  document.getElementById('rules-modal').classList.remove('hidden');
+}
+function closeRulesModal() { document.getElementById('rules-modal').classList.add('hidden'); }
+
+function openWinModal() {
+  document.getElementById('win-subtitle').textContent = `${MODE_INFO[state.mode].name} • ${getActiveBackThemeObj().name}`;
+  document.getElementById('win-score').textContent = state.score;
+  document.getElementById('win-moves').textContent = state.moves;
+  document.getElementById('win-time').textContent = formatTime(elapsedSeconds);
+  document.getElementById('win-modal').classList.remove('hidden');
+}
+function closeWinModal() { document.getElementById('win-modal').classList.add('hidden'); }
+
+function startWinCelebration() {
+  const canvas = document.getElementById('win-canvas'), table = document.getElementById('game-table');
+  canvas.width = table.clientWidth; canvas.height = table.clientHeight;
+  canvas.classList.remove('hidden');
+  const ctx = canvas.getContext('2d'), t = getActiveBackThemeObj();
+  const palette = [t.accent, t.secondary, '#fbbf24', '#ffffff', '#34d399'];
+  const pieces = Array.from({ length: 80 }, () => ({
+    x: Math.random() * canvas.width, y: -20 - Math.random() * canvas.height * 0.5,
+    vx: (Math.random() - 0.5) * 3, vy: 2 + Math.random() * 3.5,
+    w: 7 + Math.random() * 5, h: 10 + Math.random() * 7,
+    rot: Math.random() * Math.PI * 2, vrot: (Math.random() - 0.5) * 0.16,
+    color: palette[Math.floor(Math.random() * palette.length)]
+  }));
+  (function frame() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    for (const p of pieces) {
+      p.x += p.vx; p.y += p.vy; p.rot += p.vrot;
+      if (p.y > canvas.height + 20) { p.y = -20; p.x = Math.random() * canvas.width; }
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillStyle = p.color;
+      ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); ctx.restore();
+    }
+    winAnimFrame = requestAnimationFrame(frame);
+  })();
+}
+function stopWinCelebration() {
+  if (winAnimFrame) cancelAnimationFrame(winAnimFrame);
+  winAnimFrame = null;
+  document.getElementById('win-canvas').classList.add('hidden');
+}
+
+document.getElementById('mode-select').addEventListener('change', (e) => startNewGame(e.target.value));
+window.addEventListener('resize', () => { computeCardSizing(); renderBoard(); });
+document.getElementById('theme-modal').addEventListener('click', (e) => { if (e.target.id === 'theme-modal') closeThemeModal(); });
+document.getElementById('rules-modal').addEventListener('click', (e) => { if (e.target.id === 'rules-modal') closeRulesModal(); });
+document.getElementById('game-table').addEventListener('click', (e) => {
+  if (e.target.id === 'game-table' || e.target.id === 'board-wrap' || e.target.id === 'tableau-row') {
+    if (selectedSource) { selectedSource = null; renderBoard(); }
+  }
+});
+
+loadPrefs();
+applyThemeChrome();
+startNewGame();
+</script>
+</body>
+</html>
